@@ -17,8 +17,11 @@ kamerabahn.csv
 kennwerte.json
 *.pdf
 *.png
+!docs/abbildungen/*.png
 *.jpg
 *.jpeg
+# nur die eingewilligten README-Fotoabbildungen (siehe scripts/abbildungen.py)
+!docs/abbildungen/*_foto.jpg
 bericht.html
 Befundbericht_*
 Messbericht_*

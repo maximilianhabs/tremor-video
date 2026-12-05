@@ -42,5 +42,5 @@ Kurze öffentliche Übersicht. Tremor-video ist ein experimentelles Forschungswe
 ## Serverbetrieb
 
 - Der optionale Serverbetrieb (`web/deploy/`) ist ein Prototyp mit einem gemeinsamen Passwort für alle Angemeldeten.
-- Er wurde noch nicht separat auf Sicherheit geprüft.
+- Ein internes Sicherheitsreview (Dezember 2026) fand keine kritischen Befunde; die daraus folgenden Korrekturen (Anmeldebremse, Verbindungsgrenze, Abmelden, Content-Security-Policy im Bericht) sind umgesetzt. Ein externes Audit gibt es nicht. Der Betrieb bleibt ein Prototyp mit gemeinsamem Passwort.
 - Wer ihn für andere betreibt, braucht eine eigene Datenschutzerklärung und ein Impressum.

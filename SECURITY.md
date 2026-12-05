@@ -25,4 +25,4 @@ Eine ungenaue Messung ist kein Sicherheitsproblem, sondern ein Fehler für ein n
 
 ## Geltungsbereich
 
-Geprüft wird die aktuelle Fassung auf `main`. Die Analyse läuft lokal. Es gibt keine Benutzerverwaltung und keinen Dienst des Projekts. Wer den optionalen Serverbetrieb (`web/deploy/`) selbst einrichtet, betreibt ihn in eigener Verantwortung; er ist ein Prototyp mit gemeinsamem Passwort und noch nicht separat auf Sicherheit geprüft.
+Geprüft wird die aktuelle Fassung auf `main`. Die Analyse läuft lokal. Es gibt keine Benutzerverwaltung und keinen Dienst des Projekts. Wer den optionalen Serverbetrieb (`web/deploy/`) selbst einrichtet, betreibt ihn in eigener Verantwortung; er ist ein Prototyp mit gemeinsamem Passwort. Ein internes Sicherheitsreview (Dezember 2026) fand keine kritischen Befunde, die Korrekturen sind umgesetzt; ein externes Audit gibt es nicht.
