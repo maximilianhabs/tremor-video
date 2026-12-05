@@ -18,7 +18,9 @@
 
 - **What it does.** Hand landmarks from MediaPipe are tracked in 120 fps smartphone video. The pipeline computes the power spectrum with a 1/f background, the peak prominence above that background, the signal-to-noise ratio and the frequency variability over time, and writes an A4 measurement report (HTML and compact PDF).
 - **Who it is for.** Research and teaching. Analysis runs locally and offline.
-- **What it is not.** Not a medical device, no diagnosis. The thresholds are provisional working limits derived from 3 videos of one person. The method has not been validated against accelerometer or EMG measurements.
+- **What it is not.** Not a medical device, no diagnosis. The thresholds are provisional working limits derived from 3 videos of one person.
+- **External check.** On the published Kiel reference data (20 tremor patients, 120 fps iPhone video with synchronous optical motion capture and IMU; Wolke et al., *Sci Rep* 2025) every frequency reported with a clear peak (15 of 20 recordings) agreed with motion capture within ±0.5 Hz: mean absolute error 0.13 Hz, ICC(2,1) 0.96, Lin's CCC 0.96. Details: [`docs/VALIDIERUNG.md`](docs/VALIDIERUNG.md).
+- **Known gap.** A metronome self-test with an audio reference found the full chain correct at 3.33 Hz, but a 3.00 Hz movement was reported as its 6 Hz harmonic (peak search starts at 3.0 Hz and rejects a peak on that edge). Tremor around 3 Hz is not yet reliable; a fix is in progress.
 - **Quickstart.**
 
   ```
@@ -53,6 +55,7 @@ Schutz liegt bei den Anwendenden.
 - [Methodik der Analyse](#methodik-der-analyse)
 - [Messbericht](#messbericht)
 - [Geschwindigkeit](#geschwindigkeit)
+- [Validierung an externen Referenzdaten](#validierung-an-externen-referenzdaten)
 - [Status je Funktion](#status-je-funktion)
 - [Fragen, die eine Gutachterin stellen würde](#fragen-die-eine-gutachterin-stellen-würde)
 - [Bewusst nicht enthalten](#bewusst-nicht-enthalten)
@@ -223,7 +226,10 @@ Bandpass drückt das obere Ende um 1–2 dB), `snr_db` = Gipfel / Rauschboden.
 2. **Taktgeber-Test:** Zeigefinger im Takt eines Metronoms bewegen (Hand aufgelegt oder gehalten,
    Stativ), je 10 s bei **3 Hz (180 bpm)** und **4 Hz (240 bpm)**. Erwartung: f0 des Zeigefingers
    = Metronomfrequenz ± 0,1 Hz bei klarer Überhöhung. Damit ist die Frequenzachse unabhängig von
-   Tremor belegt (Bildzeitstempel, Filter, Gipfelsuche).
+   Tremor belegt (Bildzeitstempel, Filter, Gipfelsuche). Ein hörbarer Klick in der Tonspur liefert
+   zusätzlich die Sollfrequenz. **Erster Lauf (05.12.2026, Daumen):** 200 bpm richtig (3,36 Hz statt
+   3,33 Hz), 180 bpm falsch als 6,0 Hz (Oberwelle, siehe
+   [Validierung](#validierung-an-externen-referenzdaten)); 240 bpm steht noch aus.
 
 ## Messbericht
 
@@ -327,6 +333,57 @@ f0 bleibt bei den meisten Signalen innerhalb ±0,02 Hz (Ausreißer: kleiner Fing
 und der Zeitgewinn klein (MediaPipe rechnet auf einem Handausschnitt fester Größe). `--max-breite` bezieht
 sich auf die Breite, bei Querformat ist das Bild also deutlich kleiner als bei Hochformat.
 
+## Validierung an externen Referenzdaten
+
+Die Frequenzanalyse wurde an einem publizierten, öffentlich zugänglichen Referenzdatensatz geprüft: den Kieler
+Tremoraufnahmen von Wolke, Welzel, Maetzler, Deuschl und Becktepe (*Sci Rep* 2025,
+[doi:10.1038/s41598-025-97252-4](https://doi.org/10.1038/s41598-025-97252-4)), bereitgestellt im Projekt
+[JuliusWelzel/TremorComputerVision](https://github.com/JuliusWelzel/TremorComputerVision). Aufgenommen wurden
+20 Patientinnen und Patienten der Kieler Tremorambulanz (7 Ruhe-, 13 Haltetremor; essenzieller Tremor, Parkinson,
+funktioneller und physiologischer Tremor). Gefilmt wurde mit einem iPhone mit 120 Bildern/s, zeitgleich gemessen
+haben optisches Motion Capture (Marker an der Mittelfingerspitze) und ein IMU auf der Handfläche. Die
+Originalvideos sind aus Datenschutzgründen nicht veröffentlicht. Ausgewertet wurden daher die veröffentlichten
+MediaPipe-Handbahnen mit dem unveränderten Analysekern (`analyse.py`); Referenz ist das Spektrum der Motion-Capture-
+bzw. IMU-Daten. Skript: [`scripts/validierung_kiel.py`](scripts/validierung_kiel.py).
+
+**Übereinstimmung der Hauptfrequenz** (Fingerspitze, Aufnahmen mit klarem Gipfel):
+
+| Gütemaß | gegen Motion Capture (n = 15) | gegen IMU (n = 15) |
+|---|---|---|
+| Mittlere absolute Abweichung | 0,13 Hz | 0,16 Hz |
+| Median der absoluten Abweichung | 0,10 Hz | 0,07 Hz |
+| Systematische Abweichung (Bias) | +0,06 Hz | −0,04 Hz |
+| 95-%-Übereinstimmungsgrenzen (Bland-Altman) | −0,29 bis +0,41 Hz | −0,50 bis +0,43 Hz |
+| ICC(2,1), absolute Übereinstimmung | 0,96 | 0,95 |
+| Lins Konkordanzkoeffizient (CCC) | 0,96 | 0,94 |
+| Anteil innerhalb ±0,5 Hz | 15/15 = 100 % (95-%-KI 80–100 %) | 14/15 = 93 % (KI 70–99 %) |
+
+**Güte des Urteils „klarer Gipfel“.** Bei jeder Messung entscheidet tremor-video selbst, ob ein klarer
+Tremorgipfel vorliegt (Überhöhung ≥ 6 dB über dem 1/f-Hintergrund, SNR ≥ 10 dB). Als Test betrachtet, mit
+„Frequenz stimmt auf ±0,5 Hz mit Motion Capture überein“ als Zielgröße:
+
+| Sensitivität | Spezifität | Positiver Vorhersagewert | Negativer Vorhersagewert |
+|---|---|---|---|
+| 15/16 = 94 % (KI 72–99 %) | 4/4 = 100 % (KI 51–100 %) | 15/15 = 100 % (KI 80–100 %) | 4/5 = 80 % |
+
+Ein klares Ergebnis war also in allen Fällen richtig. Die Aufnahmen, deren Frequenz nicht stimmte, hat das Verfahren
+durchweg selbst als unsicher gekennzeichnet. Dazu gehören die Aufnahme mit dem schwächsten Tremor (TETRAS 0,5), die
+auch die Kieler Gruppe nicht auswerten konnte, und eine Aufnahme mit widersprüchlicher Referenz. Über alle
+20 Aufnahmen, auch die als unsicher gekennzeichneten, liegt der Median der Abweichung bei 0,17 Hz (80 % innerhalb
+±0,5 Hz), gleichauf mit der Auswertung der Kieler Autorinnen und Autoren selbst (Median 0,15 Hz). Haltetremor wird
+genauer getroffen als Ruhetremor.
+
+Geprüft ist damit die Frequenzanalyse samt Qualitätsurteil, nicht die eigene Handerkennung, die Amplitude oder
+eine Diagnose. Die Stichprobe ist klein (20 Personen, Tremorfrequenzen etwa 4 bis 8 Hz). Vollständige Tabelle, Vorgehen
+und Grenzen: [`docs/VALIDIERUNG.md`](docs/VALIDIERUNG.md).
+
+**Selbsttest der ganzen Kette mit Metronom.** Zwei eigene Aufnahmen mit hörbarem Metronom, Daumen im Takt; die
+Tonspur liefert die Sollfrequenz, und geprüft werden Video, eigene Handerkennung und Analyse zusammen. Bei 200 Schlägen
+pro Minute (3,33 Hz) trifft tremor-video die Frequenz auf 0,03 Hz. Bei 180 Schlägen pro Minute (3,00 Hz) meldet es die
+doppelte Frequenz (6,0 Hz), obwohl die Handerkennung die 3 Hz richtig erfasst. Ursache: Die Gipfelsuche beginnt bei
+3,0 Hz und verwirft einen Gipfel genau auf dieser Grenze. **Tremor um 3 Hz wird derzeit nicht verlässlich erkannt**; eine
+Korrektur ist in Arbeit. Details und Aufnahmeprotokoll: [`docs/VALIDIERUNG.md`, Abschnitt 9](docs/VALIDIERUNG.md#9-selbsttest-mit-metronom-ganze-kette-referenz-aus-der-tonspur).
+
 ## Status je Funktion
 
 Eingetragen ist nur, was belegt ist. „Echte Aufnahmen“ heißt: 3 Videos einer Person (iPhone 17 Pro, Rückkamera), ohne
@@ -334,7 +391,7 @@ unabhängiges Referenzmessgerät. „Synthetisch“ heißt: Signale mit bekannte
 
 | Funktion | an echten Aufnahmen gemessen | an synthetischen Signalen geprüft | nicht validiert |
 |---|---|---|---|
-| Hauptfrequenz Hand/Finger (1/f-Überhöhung) | berechnet an 3 Videos, ohne Referenz | ja (`test_t2.py`, `test_analyse.py`) | Genauigkeit gegen unabhängige Messung; Taktgeber-Test (3 und 4 Hz) noch nicht aufgenommen |
+| Hauptfrequenz Hand/Finger (1/f-Überhöhung) | berechnet an 3 Videos; **extern geprüft** an 20 Kieler Patientenaufnahmen gegen Motion Capture und IMU (klare Gipfel: 15/15 innerhalb ±0,5 Hz, ICC 0,96) | ja (`test_t2.py`, `test_analyse.py`) | mit eigener Handerkennung gegen Referenz nur im Metronom-Selbsttest (3,33 Hz richtig, **3,0 Hz als 6 Hz verfehlt**); unter 3 Hz nicht gesucht |
 | Nebenfrequenzen, Histogramm, Kohärenz | berechnet an 3 Videos | ja (`test_analyse.py`) | Aussagekraft bei echtem Tremor |
 | Stabilitätskategorie, Frequenzverlauf f(t) | berechnet an 3 Videos; Schwellen stammen daraus | ja (`test_befundbericht.py`) | Schwellen (frequenzstarr/variabel), keine Normdaten |
 | Rauschboden und SNR | nicht gemessen (keine Rauschboden-Aufnahme) | ja (`test_t2.py`) | Schwelle `SNR_MIN_DB = 10`, Messrauschen von MediaPipe |
@@ -350,9 +407,12 @@ unabhängiges Referenzmessgerät. „Synthetisch“ heißt: Signale mit bekannte
 
 ## Fragen, die eine Gutachterin stellen würde
 
-- **Wurde gegen Akzelerometer oder EMG verglichen?** Nein. Es gibt keine unabhängige Referenzmessung, nur die interne
-  Prüfung mit synthetischen Signalen.
-- **An wem wurde getestet?** An einer Testperson, nicht an Patientinnen oder Patienten. Die Schwellen stammen aus 3 Videos.
+- **Wurde gegen Akzelerometer oder EMG verglichen?** Ja, für die Frequenzanalyse: an den publizierten Kieler Daten
+  (20 Patientinnen und Patienten) gegen optisches Motion Capture und IMU, siehe
+  [Validierung](#validierung-an-externen-referenzdaten). Gegen EMG nicht, und die eigene Handerkennung wurde dabei nicht
+  mitgeprüft.
+- **An wem wurde getestet?** Entwickelt an einer Testperson; die Frequenzanalyse ist zusätzlich an 20 Kieler
+  Patientenaufnahmen geprüft. Die Schwellen stammen aus 3 Videos und wurden dafür nicht angepasst.
 - **Wie verlässlich sind die Handpunkte?** MediaPipe ist für uns eine Blackbox, und Ergebnisse können sich mit neuen
   Versionen ändern. Deshalb sind die Versionen in `requirements.lock` und das Modell per SHA-256 festgelegt. Das
   Eigenrauschen des Trackings ist erst mit einer Rauschboden-Aufnahme belegbar.

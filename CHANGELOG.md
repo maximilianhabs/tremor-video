@@ -9,6 +9,11 @@ ergibt 404, Content-Security-Policy im Messbericht, Zufallspasswort im Einrichtu
 **Referenzbänder:** funktionell Literaturrand 6–11 Hz (Vial 2019), dyston ohne Literaturrand bis zur Primärquelle;
 Lithium zusätzlich nach Tyrer et al. 1981.
 
+**Validierung:** externer Frequenzvergleich an den publizierten Kieler Daten (Wolke et al. 2025; Motion Capture und
+IMU, 20 Personen), Skript `scripts/validierung_kiel.py`, Bericht `docs/VALIDIERUNG.md`. Dazu Metronom-Selbsttest der
+ganzen Kette mit Sollfrequenz aus der Tonspur: 3,33 Hz richtig, 3,00 Hz als Oberwelle 6 Hz gemeldet (bekannte Lücke an
+der unteren Suchgrenze, Korrektur folgt).
+
 ## 0.1.0 (unveröffentlicht)
 
 Als privater Prototyp entstanden, eigenständiges Repo seit 05.12.2026. Die Git-Historie beginnt mit diesem Stand.

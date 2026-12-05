@@ -5,8 +5,9 @@ Kurze öffentliche Übersicht. Tremor-video ist ein experimentelles Forschungswe
 ## Validierung
 
 - Die Schwellen (`UEBERHOEHUNG_MIN_DB = 6`, `SNR_MIN_DB = 10`, Grenzen der Stabilitätskategorie) stammen aus drei Videos einer Person. Es sind Arbeitsgrenzen, keine Normwerte.
-- Es gibt keinen Vergleich mit einer unabhängigen Messung (Akzelerometer, EMG) und keine Daten von Patientinnen oder Patienten.
-- Referenzaufnahmen fehlen noch: Rauschboden (Hand flach auf dem Tisch), Metronom bei 3 und 4 Hz, Seitenprobe. Ohne sie ist das Eigenrauschen der Handerkennung und die Genauigkeit der Frequenzachse nicht belegt.
+- Die Frequenzanalyse ist an den publizierten Kieler Daten (20 Patientinnen und Patienten, Motion Capture und IMU) extern geprüft, siehe [`VALIDIERUNG.md`](VALIDIERUNG.md). Nicht geprüft sind dabei die eigene Handerkennung (die Kieler Videos sind nicht öffentlich), die Amplitude und ein Vergleich mit EMG.
+- Metronom-Selbsttest (05.12.2026, zwei eigene Aufnahmen, Sollfrequenz aus der Tonspur): 3,33 Hz richtig erkannt, 3,00 Hz als Oberwelle 6,0 Hz gemeldet, und zwar mit „klarem Gipfel“. Die Gipfelsuche beginnt bei 3,0 Hz und verwirft einen Gipfel genau auf dieser Grenze. Tremor um 3 Hz ist deshalb derzeit unzuverlässig; Details in [`VALIDIERUNG.md`](VALIDIERUNG.md), Abschnitt 9.
+- Referenzaufnahmen fehlen noch: Rauschboden (Hand flach auf dem Tisch), Metronom bei weiteren Takten (2,5 bis 8 Hz), Seitenprobe. Ohne sie ist das Eigenrauschen der Handerkennung und die Genauigkeit der Frequenzachse nicht vollständig belegt.
 - Zehn-Sekunden-Clips ergeben eine Frequenzauflösung von etwa 0,25 Hz.
 - Amplituden gibt es nur in Pixeln und in Prozent der Handlänge, nicht in Millimetern.
 - Die Kernbereiche der Referenzbänder im Messbericht sind Arbeitswerte dieses Projekts ohne Normdaten; die helleren Randbereiche stammen aus der im Bericht genannten Literatur (Zitate noch am Original zu prüfen). Die Einordnungstexte haben keine eigene Quelle. Sie sind Orientierung, keine Aussage über eine Erkrankung.
