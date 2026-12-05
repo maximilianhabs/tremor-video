@@ -504,7 +504,9 @@ def _videos(wurzel: Path, auswahl: list[str] | None) -> list[Path]:
         return alle
     gewaehlt = []
     for eintrag in auswahl:
-        treffer = [p for p in alle if eintrag in (p.name, p.relative_to(wurzel).as_posix(), str(p))]
+        soll = sitzung.nfc(eintrag)
+        treffer = [p for p in alle
+                   if soll in (sitzung.nfc(x) for x in (p.name, p.relative_to(wurzel).as_posix(), str(p)))]
         if not treffer:
             raise SitzungsFehler(f"Aufnahme nicht gefunden: {eintrag}")
         if len(treffer) > 1:

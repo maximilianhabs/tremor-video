@@ -9,6 +9,14 @@ ergibt 404, Content-Security-Policy im Messbericht, Zufallspasswort im Einrichtu
 **Referenzbänder:** funktionell Literaturrand 6–11 Hz (Vial 2019), dyston ohne Literaturrand bis zur Primärquelle;
 Lithium zusätzlich nach Tyrer et al. 1981.
 
+**Messbericht findet Umlaut-Dateien:** macOS liefert Umlaute in Dateinamen teils zerlegt (NFD), `kennwerte.json`
+speichert sie zusammengesetzt (NFC). Namen werden jetzt normalisiert verglichen; vorher wurden solche Aufnahmen
+übersprungen.
+
+**Herkunft der Ergebnisse:** `kennwerte.json` enthält einen Block `herkunft` (Version, Git-Stand, Python,
+MediaPipe/NumPy/SciPy, Schwellen und Spektralparameter); `uebersicht.csv` hat die Spalten `version`,
+`schwelle_ueberhoehung_db` und `schwelle_snr_db`. Das Docker-Image enthält dafür `pyproject.toml`.
+
 ## 0.1.0 (unveröffentlicht)
 
 Als privater Prototyp entstanden, eigenständiges Repo seit 05.12.2026. Die Git-Historie beginnt mit diesem Stand.
