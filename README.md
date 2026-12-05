@@ -20,7 +20,7 @@
 - **Who it is for.** Research and teaching. Analysis runs locally and offline.
 - **What it is not.** Not a medical device, no diagnosis. The thresholds are provisional working limits derived from 3 videos of one person.
 - **External check.** On the published Kiel reference data (20 tremor patients, 120 fps iPhone video with synchronous optical motion capture and IMU; Wolke et al., *Sci Rep* 2025) every frequency reported with a clear peak (15 of 20 recordings) agreed with motion capture within ±0.5 Hz: mean absolute error 0.13 Hz, ICC(2,1) 0.96, Lin's CCC 0.96. Details: [`docs/VALIDIERUNG.md`](docs/VALIDIERUNG.md).
-- **Known gap.** A metronome self-test with an audio reference found the full chain correct at 3.33 Hz, but a 3.00 Hz movement was reported as its 6 Hz harmonic (peak search starts at 3.0 Hz and rejects a peak on that edge). Tremor around 3 Hz is not yet reliable; a fix is in progress.
+- **Metronome self-test.** With an audible metronome as audio reference, the full chain (video, own hand tracking, analysis) hits 3.33 Hz and 3.00 Hz. The test first exposed a gap (3.00 Hz reported as its 6 Hz harmonic); the peak search now starts at 2 Hz, with ≥ 6 dB prominence required below 3 Hz.
 - **Quickstart.**
 
   ```
@@ -188,8 +188,9 @@ Tremorgipfel bei ~8 Hz kam nur als Nebenfrequenz. Jetzt wird im Welch-Spektrum
 (leicht geglättet, 0,5 Hz Boxcar) ein Hintergrund log10 P = a − b·log10 f über 2–25 Hz robust
 gefittet (iterativ, Gipfel > 1,5 robuste Sigma ausgeschlossen, Gewicht 1/f; Fallback:
 konstanter Median-Hintergrund, z. B. bei rauschfreien Sinus-Signalen). f0 = Frequenz des lokalen
-Maximums mit der größten Überhöhung P/Hintergrund in 3–25 Hz (Frequenz im feineren Periodogramm
-verfeinert). Überhöhung über 40 dB wird als „gesättigt“ behandelt, dort entscheidet die Leistung.
+Maximums mit der größten Überhöhung P/Hintergrund in 2–25 Hz (Frequenz im feineren Periodogramm
+verfeinert); unter 3 Hz zählt ein Gipfel nur ab 6 dB Überhöhung, damit Armschwanken nicht als
+Tremor gilt. Überhöhung über 40 dB wird als „gesättigt“ behandelt, dort entscheidet die Leistung.
 Kennwerte: `ueberhoehung_db`, `hintergrund_exponent`, `f0_roh_hz` (alter Argmax, nur zum
 Vergleich). Unter 6 dB: Warnung „kein klarer Tremorgipfel“, keine Nebenfrequenzen. Nebenfrequenzen
 brauchen ≥ 6 dB Überhöhung, ≥ 10 % Leistung des Hauptgipfels und 5 % Prominenz.
@@ -228,8 +229,8 @@ Bandpass drückt das obere Ende um 1–2 dB), `snr_db` = Gipfel / Rauschboden.
    = Metronomfrequenz ± 0,1 Hz bei klarer Überhöhung. Damit ist die Frequenzachse unabhängig von
    Tremor belegt (Bildzeitstempel, Filter, Gipfelsuche). Ein hörbarer Klick in der Tonspur liefert
    zusätzlich die Sollfrequenz. **Erster Lauf (05.12.2026, Daumen):** 200 bpm richtig (3,36 Hz statt
-   3,33 Hz), 180 bpm falsch als 6,0 Hz (Oberwelle, siehe
-   [Validierung](#validierung-an-externen-referenzdaten)); 240 bpm steht noch aus.
+   3,33 Hz); 180 bpm zunächst falsch als 6,0 Hz (Oberwelle), nach Korrektur der Suchgrenze 2,9–3,1 Hz
+   (siehe [Validierung](#validierung-an-externen-referenzdaten)); 240 bpm steht noch aus.
 
 ## Messbericht
 
@@ -379,10 +380,11 @@ und Grenzen: [`docs/VALIDIERUNG.md`](docs/VALIDIERUNG.md).
 
 **Selbsttest der ganzen Kette mit Metronom.** Zwei eigene Aufnahmen mit hörbarem Metronom, Daumen im Takt; die
 Tonspur liefert die Sollfrequenz, und geprüft werden Video, eigene Handerkennung und Analyse zusammen. Bei 200 Schlägen
-pro Minute (3,33 Hz) trifft tremor-video die Frequenz auf 0,03 Hz. Bei 180 Schlägen pro Minute (3,00 Hz) meldet es die
-doppelte Frequenz (6,0 Hz), obwohl die Handerkennung die 3 Hz richtig erfasst. Ursache: Die Gipfelsuche beginnt bei
-3,0 Hz und verwirft einen Gipfel genau auf dieser Grenze. **Tremor um 3 Hz wird derzeit nicht verlässlich erkannt**; eine
-Korrektur ist in Arbeit. Details und Aufnahmeprotokoll: [`docs/VALIDIERUNG.md`, Abschnitt 9](docs/VALIDIERUNG.md#9-selbsttest-mit-metronom-ganze-kette-referenz-aus-der-tonspur).
+pro Minute (3,33 Hz) trifft tremor-video die Frequenz auf 0,03 Hz. Bei 180 Schlägen pro Minute (3,00 Hz) meldete es
+zunächst die doppelte Frequenz (6,0 Hz), obwohl die Handerkennung die 3 Hz richtig erfasste: Die Gipfelsuche begann bei
+3,0 Hz und verwarf einen Gipfel genau auf dieser Grenze. Seit der Korrektur (Suche ab 2 Hz, unter 3 Hz mit mindestens
+6 dB Überhöhung) ergibt dieselbe Aufnahme 2,9–3,1 Hz; der Kieler Vergleich bleibt damit in allen Werten unverändert.
+Details und Aufnahmeprotokoll: [`docs/VALIDIERUNG.md`, Abschnitt 9](docs/VALIDIERUNG.md#9-selbsttest-mit-metronom-ganze-kette-referenz-aus-der-tonspur).
 
 ## Status je Funktion
 
@@ -391,7 +393,7 @@ unabhängiges Referenzmessgerät. „Synthetisch“ heißt: Signale mit bekannte
 
 | Funktion | an echten Aufnahmen gemessen | an synthetischen Signalen geprüft | nicht validiert |
 |---|---|---|---|
-| Hauptfrequenz Hand/Finger (1/f-Überhöhung) | berechnet an 3 Videos; **extern geprüft** an 20 Kieler Patientenaufnahmen gegen Motion Capture und IMU (klare Gipfel: 15/15 innerhalb ±0,5 Hz, ICC 0,96) | ja (`test_t2.py`, `test_analyse.py`) | mit eigener Handerkennung gegen Referenz nur im Metronom-Selbsttest (3,33 Hz richtig, **3,0 Hz als 6 Hz verfehlt**); unter 3 Hz nicht gesucht |
+| Hauptfrequenz Hand/Finger (1/f-Überhöhung) | berechnet an 3 Videos; **extern geprüft** an 20 Kieler Patientenaufnahmen gegen Motion Capture und IMU (klare Gipfel: 15/15 innerhalb ±0,5 Hz, ICC 0,96) | ja (`test_t2.py`, `test_analyse.py`) | mit eigener Handerkennung gegen Referenz nur im Metronom-Selbsttest (3,0 und 3,33 Hz richtig, zwei Aufnahmen einer Person); unter 2 Hz nicht gesucht |
 | Nebenfrequenzen, Histogramm, Kohärenz | berechnet an 3 Videos | ja (`test_analyse.py`) | Aussagekraft bei echtem Tremor |
 | Stabilitätskategorie, Frequenzverlauf f(t) | berechnet an 3 Videos; Schwellen stammen daraus | ja (`test_befundbericht.py`) | Schwellen (frequenzstarr/variabel), keine Normdaten |
 | Rauschboden und SNR | nicht gemessen (keine Rauschboden-Aufnahme) | ja (`test_t2.py`) | Schwelle `SNR_MIN_DB = 10`, Messrauschen von MediaPipe |

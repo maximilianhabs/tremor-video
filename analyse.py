@@ -26,7 +26,14 @@ from kamera import kompensiere
 # --- Parameter ---------------------------------------------------------------
 BANDPASS = (1.0, 30.0)          # Hz, Filter fuer Spektrum und Zeitverlauf
 RICHTUNG_BAND = (3.0, 25.0)     # Hz, nur daraus wird die Hauptrichtung bestimmt
-HAUPT_BEREICH = (3.0, 25.0)     # Hz, Suche des Hauptgipfels
+HAUPT_BEREICH = (3.0, 25.0)     # Hz, Tremorband (Kamera-RMS, Nebengipfel, Konzentration)
+SUCH_BEREICH = (2.0, 25.0)      # Hz, Suche des Hauptgipfels; unter HAUPT_BEREICH[0] zaehlt ein
+                                # Gipfel nur mit Ueberhoehung >= UEBERHOEHUNG_MIN_DB.
+                                # 05.12.2026: Suche erst ab 3,0 Hz meldete einen 3,0-Hz-Tremor
+                                # (Metronom-Video, Tonspur 3,00 Hz) als Oberwelle 6,0 Hz, weil der
+                                # Gipfel auf dem Randpunkt lag; dort 11,8-15,4 dB Ueberhoehung.
+                                # Armschwanken der drei Videos vom 04.12.2026 unter 3 Hz: hoechstens
+                                # 5,2 dB (1,9 Hz), bleibt also abgewiesen. Unter 2 Hz kein 1/f-Fit.
 LUECKE_MAX_S = 0.05             # kuerzere NaN-Luecken werden linear gefuellt
 FEHLEND_GRENZE = 0.20           # darueber: nicht verwertbar
 MIN_ABSCHNITT_S = 1.0           # kuerzere zusammenhaengende Stuecke zaehlen nicht
@@ -52,7 +59,7 @@ OBERWELLE_TOL_HZ = 0.3
 KONZENTRATION_MIN = 0.20        # darunter: "kein klarer Tremorgipfel"
 JITTER_GRENZE = 0.01
 FPS_MIN = 100.0
-BAND_RAND_HZ = 0.5              # Hauptgipfel naeher als das an HAUPT_BEREICH: Warnung
+BAND_RAND_HZ = 0.5              # Hauptgipfel naeher als das an SUCH_BEREICH: Warnung
 
 HANDMITTE_PUNKTE = (0, 5, 9, 13, 17)
 FINGER = {"Daumen": 4, "Zeigefinger": 8, "Mittelfinger": 12,
@@ -295,16 +302,23 @@ def glaetten(freq: np.ndarray, p: np.ndarray, breite_hz: float = GLAETTUNG_HZ) -
     return np.convolve(p, k, mode="same") / np.convolve(np.ones(len(p)), k, mode="same")
 
 
-def gipfel_ueberhoehung(freq: np.ndarray, p: np.ndarray, bg: np.ndarray, bereich=HAUPT_BEREICH):
+def gipfel_ueberhoehung(freq: np.ndarray, p: np.ndarray, bg: np.ndarray, bereich=SUCH_BEREICH):
     """(Frequenz verfeinert, Index, Ueberhoehung in dB) des Gipfels mit der groessten Ueberhoehung P/Hintergrund.
 
     Kandidaten sind lokale Maxima innerhalb des Bereichs (ein Rand-Anstieg ist
-    kein Gipfel). Gibt es keine, zaehlen alle Punkte im Bereich.
+    kein Gipfel). Unter HAUPT_BEREICH[0] (3 Hz) zaehlt ein lokales Maximum nur
+    mit Ueberhoehung >= UEBERHOEHUNG_MIN_DB: Dort liegen die Auslaeufer des
+    Armschwankens, die als Gipfel nicht in Frage kommen (Beleg bei SUCH_BEREICH).
+    Gibt es keinen Kandidaten, zaehlen alle Punkte im Bereich ab 3 Hz.
     """
     idx = np.flatnonzero((freq >= bereich[0]) & (freq <= bereich[1]))
     innen = idx[1:-1]
     lokal = innen[(p[innen] >= p[innen - 1]) & (p[innen] >= p[innen + 1])]
-    kand = lokal if len(lokal) else idx
+    faktor = 10 ** (UEBERHOEHUNG_MIN_DB / 10)
+    langsam = freq[lokal] < HAUPT_BEREICH[0]
+    lokal = lokal[~langsam | (p[lokal] >= faktor * bg[lokal])]
+    rest = idx[freq[idx] >= HAUPT_BEREICH[0]]
+    kand = lokal if len(lokal) else (rest if len(rest) else idx)
     k = _bester(p, bg, kand)
     k = min(max(k, 1), len(p) - 2)
     db = float(10 * np.log10(max(p[k], 1e-300) / max(bg[k], 1e-300)))
@@ -312,7 +326,7 @@ def gipfel_ueberhoehung(freq: np.ndarray, p: np.ndarray, bg: np.ndarray, bereich
 
 
 def verfeinere_gipfel(freq, p, bg, f_ziel: float, halbbreite=GIPFEL_VERFEINERUNG_HZ,
-                      bereich=HAUPT_BEREICH) -> float:
+                      bereich=SUCH_BEREICH) -> float:
     """Gipfel im feineren Periodogramm nahe f_ziel (groesste Ueberhoehung), sonst f_ziel."""
     idx = np.flatnonzero((np.abs(freq - f_ziel) <= halbbreite)
                          & (freq >= bereich[0]) & (freq <= bereich[1]))
@@ -390,7 +404,7 @@ def _spektren(segmente: list[np.ndarray], fs: float):
     return fw, pw, fp, pp
 
 
-def zyklusfrequenzen(t: np.ndarray, y: np.ndarray, segs, bereich=HAUPT_BEREICH) -> np.ndarray:
+def zyklusfrequenzen(t: np.ndarray, y: np.ndarray, segs, bereich=SUCH_BEREICH) -> np.ndarray:
     """Frequenz je Zyklus aus aufsteigenden Nulldurchgaengen (linear interpoliert)."""
     out = []
     for a, e in segs:
@@ -525,7 +539,9 @@ def analysiere_signal(t, xy, handlaenge_px: float | None = None) -> dict:
         pb = float(np.mean(psd_w[boden]))
         kenn["rauschboden_psd"] = pb
         kenn["snr_db"] = float(10 * np.log10(max(psd_g[k_w], 1e-300) / max(pb, 1e-300)))
-    tot = (freq_w >= HAUPT_BEREICH[0]) & (freq_w <= HAUPT_BEREICH[1])
+    # Bezug 3-25 Hz; liegt f0 - 1 Hz darunter, beginnt er bei f0 - 1 Hz (hoechstens ab 2 Hz).
+    tot_lo = max(SUCH_BEREICH[0], min(HAUPT_BEREICH[0], f0 - 1))
+    tot = (freq_w >= tot_lo) & (freq_w <= HAUPT_BEREICH[1])
     band = tot & (freq_w >= f0 - 1) & (freq_w <= f0 + 1)
     ges = float(psd_w[tot].sum())
     konz = float(psd_w[band].sum() / ges) if ges > 0 else 0.0
@@ -544,9 +560,12 @@ def analysiere_signal(t, xy, handlaenge_px: float | None = None) -> dict:
                     f"(< {UEBERHOEHUNG_MIN_DB:.0f} dB): kein klarer Tremorgipfel")
     if art_w == "fallback":
         warn.append("1/f-Hintergrund-Fit nicht möglich: konstanter Hintergrund (Median) verwendet")
-    if min(abs(f0 - HAUPT_BEREICH[0]), abs(f0 - HAUPT_BEREICH[1])) < BAND_RAND_HZ:
+    if min(abs(f0 - SUCH_BEREICH[0]), abs(f0 - SUCH_BEREICH[1])) < BAND_RAND_HZ:
         warn.append(f"Hauptgipfel {f0:.2f} Hz liegt nahe der Bandgrenze "
-                    f"({HAUPT_BEREICH[0]:.0f}-{HAUPT_BEREICH[1]:.0f} Hz)")
+                    f"({SUCH_BEREICH[0]:.0f}-{SUCH_BEREICH[1]:.0f} Hz)")
+    if f0 < HAUPT_BEREICH[0]:
+        warn.append(f"Hauptgipfel {f0:.2f} Hz unter {HAUPT_BEREICH[0]:.0f} Hz: Abgrenzung von "
+                    "willkürlicher Bewegung und Armschwanken unsicher")
 
     ys = np.concatenate(teile)
     rms = float(np.sqrt(np.mean(ys ** 2)))

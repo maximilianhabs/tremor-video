@@ -249,12 +249,12 @@ AAC-Tonspur (Hochpass 300 Hz, Hilbert-Betrag), Gipfel im Periodogramm und Median
 Klickabstände. Die erste Tonspur der iPhone-Datei ist Apples Raumklangformat, das ffmpeg nicht
 dekodiert; verwendet wurde die zweite (AAC-Stereo).
 
-| Takt | Referenz Ton | Pipeline (Daumen / Finger / Hand) | Ergebnis |
+| Takt | Referenz Ton | Pipeline vor der Korrektur (Daumen / Finger / Hand) | nach der Korrektur |
 |---|---|---|---|
-| 180 bpm, 8,9 s | 3,003 Hz (27 Klicks) | 6,04 / 5,68–6,08 / 6,11 Hz, alle „klarer Gipfel“ | **Fehler:** doppelte Frequenz (Oberwelle) |
-| 200 bpm, 6,2 s | 3,333 Hz (20 Klicks) | 3,356 / 3,34–3,35 / 3,36 Hz, alle „klarer Gipfel“ | richtig (+0,01 bis +0,03 Hz) |
+| 180 bpm, 8,9 s | 3,003 Hz (27 Klicks) | 6,04 / 5,68–6,08 / 6,11 Hz, alle „klarer Gipfel“: **doppelte Frequenz** | 2,9–3,1 Hz in allen sechs Signalen |
+| 200 bpm, 6,2 s | 3,333 Hz (20 Klicks) | 3,356 / 3,34–3,35 / 3,36 Hz, alle „klarer Gipfel“ | unverändert 3,34–3,36 Hz |
 
-**Befund.** Das Tracking war in beiden Fällen richtig: Im Rohsignal der Handpunkte liegt das
+**Befund (vor der Korrektur).** Das Tracking war in beiden Fällen richtig: Im Rohsignal der Handpunkte liegt das
 Maximum bei 3,01 bzw. 3,36 Hz, die erste Oberwelle ist 10–19 dB schwächer. Den Fehler bei 180 bpm
 macht die Gipfelauswahl. `analyse.hauptgipfel` wertet nur lokale Maxima *innerhalb* von
 `HAUPT_BEREICH = (3,0, 25,0)`. Auf dem 0,25-Hz-Raster des 4-s-Welch-Fensters ist 3,0 Hz der Randpunkt.
@@ -266,8 +266,15 @@ Das Klarheitsurteil fängt diesen Fehler also nicht ab.
 Mov Disord 2018). Eine Bewegung je Metronomschlag ist ein Zyklus. 180 bpm sind deshalb 3 Hz;
 die 6 Hz entstehen, weil die Bewegung nicht sinusförmig ist (zügig auf den Schlag, kurz verharren,
 zurück). Langsamer Tremor um 3 Hz (z. B. Holmes-, zerebellärer Tremor, unterer Rand des
-Parkinsontremors) ist damit eine bekannte Lücke. Eine Korrektur der Gipfelauswahl ist in Arbeit,
-als eigene Änderung mit Testfällen. Die Schwellen bleiben unverändert.
+Parkinsontremors) war damit eine Lücke.
+
+**Korrektur (05.12.2026).** Der Hauptgipfel wird jetzt ab 2 Hz gesucht (`SUCH_BEREICH`). Unter 3 Hz zählt
+ein Gipfel nur mit mindestens 6 dB Überhöhung (`UEBERHOEHUNG_MIN_DB`, unverändert). Das Armschwanken
+der drei Beispielaufnahmen erreichte dort höchstens 5,2 dB, die 3-Hz-Gipfel des Metronom-Videos 11,8–15,4 dB.
+Der Abstand ist klein und stammt von einer Person; Einzelheiten und Grenzen stehen in
+[`GRENZEN.md`](GRENZEN.md). **Der Kieler Vergleich (Abschnitte 3 und 4) wurde mit dem korrigierten Code
+neu gerechnet und ist in allen Werten unverändert;** dort liegen die Referenzgipfel bis auf den widersprüchlichen
+Fall 003 über 3,5 Hz.
 
 **Protokoll für weitere Selbsttests.** Metronom-App laut neben der Kamera, Rückkamera mit 120 fps,
 10 s, ein Finger oder die ganze Hand im Takt, einmal hin und zurück je Schlag. Sinnvolle Takte:

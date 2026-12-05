@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY requirements.lock .
 RUN pip install --no-cache-dir -r requirements.lock
-COPY *.py ./
+COPY *.py pyproject.toml ./
 COPY web/server.py web/qualitaet.py web/
 COPY web/static web/static
 COPY web/deploy/messen.sh web/deploy/messen_bericht.py web/deploy/

@@ -35,7 +35,54 @@ UEBERSICHT_SPALTEN = [
     "nebenfrequenzen_hz", "konzentration_prozent", "rms_px", "rms_prozent_handlaenge",
     "pp_px", "pp_prozent_handlaenge", "hist_median_hz", "hist_iqr_hz",
     "fehlend_prozent", "verwertbar", "bildrate_fps", "dauer_s", "kamera", "warnungen",
+    "version", "schwelle_ueberhoehung_db", "schwelle_snr_db",
 ]
+WURZEL = Path(__file__).resolve().parent
+
+
+def _programmversion() -> str:
+    try:
+        import tomllib
+        return tomllib.loads((WURZEL / "pyproject.toml").read_text())["project"]["version"]
+    except (OSError, KeyError, ValueError):
+        return "unbekannt"
+
+
+def _git_stand() -> str | None:
+    """Kurzer Commit, mit "+lokal" bei nicht eingecheckten Aenderungen; None ohne Git."""
+    import subprocess
+    try:
+        rev = subprocess.run(["git", "-C", str(WURZEL), "rev-parse", "--short", "HEAD"],
+                             capture_output=True, text=True, timeout=5)
+        if rev.returncode != 0:
+            return None
+        lokal = subprocess.run(["git", "-C", str(WURZEL), "status", "--porcelain", "--untracked-files=no"],
+                               capture_output=True, text=True, timeout=5).stdout.strip()
+        return rev.stdout.strip() + ("+lokal" if lokal else "")
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _paketversion(name: str) -> str | None:
+    from importlib import metadata
+    try:
+        return metadata.version(name)
+    except metadata.PackageNotFoundError:
+        return None
+
+
+def herkunft() -> dict:
+    """Womit ein Ergebnis entstand: Programmstand, Bibliotheken und die damals gueltigen Schwellen."""
+    import platform
+
+    import analyse
+    return {
+        "programm": "tremor-video", "version": _programmversion(), "git": _git_stand(),
+        "python": platform.python_version(),
+        "pakete": {p: _paketversion(p) for p in ("mediapipe", "numpy", "scipy")},
+        "schwellen": {"ueberhoehung_min_db": analyse.UEBERHOEHUNG_MIN_DB, "snr_min_db": analyse.SNR_MIN_DB,
+                      "welch_fenster_s": analyse.WELCH_FENSTER_S, "bandpass_hz": list(analyse.BANDPASS)},
+    }
 
 
 # --- Hilfen ------------------------------------------------------------------
@@ -317,10 +364,10 @@ def _tabelle(kenn: dict) -> str:
         z.append("<tr>" + "".join(f"<td>{c}</td>" for c in zeile) + "</tr>")
     return ("<table><tr>" + "".join(f"<th>{k}</th>" for k in kopf) + "</tr>" + "".join(z) + "</table>"
             '<p class="klein">HL = Handlänge (Median Handgelenk → Mittelfingerspitze). '
-            "f0 = Gipfel mit der größten Überhöhung über dem 1/f-Hintergrund (3–25 Hz); in Klammern der "
+            "f0 = Gipfel mit der größten Überhöhung über dem 1/f-Hintergrund (2–25 Hz, unter 3 Hz nur ab 6 dB); in Klammern der "
             "alte Wert (höchster Punkt des Periodogramms). Überh. = Gipfel / Hintergrund; unter 6 dB: "
             "kein klarer Tremorgipfel. SNR = Gipfel / mittlere PSD 18–30 Hz (Rauschboden-Proxy). "
-            "Konz. = Leistungsanteil f0 ± 1 Hz an 3–25 Hz. Histogramm: Nulldurchgänge im Schmalband "
+            "Konz. = Leistungsanteil f0 ± 1 Hz an 3–25 Hz (bei f0 unter 4 Hz ab f0 − 1 Hz). Histogramm: Nulldurchgänge im Schmalband "
             "um f0. „Hand“ ist absolut, um die Kamerabahn bereinigt (Hintergrundverfolgung); "
             "Finger = Spitze minus Handmitte. Ausreißer = als Tracking-Sprung entfernte Bilder.</p>")
 
@@ -387,6 +434,7 @@ def kennwerte_dict(ctx: dict) -> dict:
         "datei": ctx["datei"], "quelle": ctx.get("quelle"), "name": ctx["name"], "video": v,
         "kamera": ctx["kamera"], "kamera_hinweis": ctx["kamera_text"],
         "tracking": ctx["tracking"], "hinweis": HINWEIS, "erstellt": ctx["erstellt"],
+        "herkunft": ctx.get("herkunft") or herkunft(),
         "warnungen": ctx["warnungen"],
         "haende": {s: h["kennwerte"] for s, h in ctx["analyse"]["haende"].items()},
         "kamera_bewegung": (ctx["analyse"]["kamera"] or {}).get("kennwerte"),
@@ -398,6 +446,10 @@ def kennwerte_dict(ctx: dict) -> dict:
 def uebersicht_zeilen(ctx: dict) -> list[dict]:
     zeilen = []
     n, v = ctx["name"], ctx["video"]
+    hk = ctx.get("herkunft") or herkunft()
+    stand = {"version": hk["version"] + (f" ({hk['git']})" if hk["git"] else ""),
+             "schwelle_ueberhoehung_db": f"{hk['schwellen']['ueberhoehung_min_db']:g}",
+             "schwelle_snr_db": f"{hk['schwellen']['snr_min_db']:g}"}
     kk = (ctx["analyse"].get("kamera") or {}).get("kennwerte") or {}
     for seite, hand in ctx["analyse"]["haende"].items():
         kenn = hand["kennwerte"]
@@ -432,7 +484,7 @@ def uebersicht_zeilen(ctx: dict) -> list[dict]:
                 "fehlend_prozent": f"{k['anteil_fehlend_roh']*100:.1f}",
                 "verwertbar": "ja" if k["verwertbar"] else "nein",
                 "bildrate_fps": f"{v['fps_median']:.2f}", "dauer_s": f"{v['dauer_s']:.2f}",
-                "kamera": ctx["kamera"], "warnungen": " | ".join(k["warnungen"]),
+                "kamera": ctx["kamera"], "warnungen": " | ".join(k["warnungen"]), **stand,
             })
     return zeilen
 
@@ -463,7 +515,7 @@ def schreibe_ergebnisse(ordner: Path, ctx: dict, t, punkte, score, kamera_pfad=N
     """Schreibt die Dateien ins Ergebnisverzeichnis dieses Videos."""
     ordner = Path(ordner)
     ordner.mkdir(parents=True, exist_ok=True)
-    ctx = dict(ctx, erstellt=datetime.now().strftime("%Y-%m-%d %H:%M"))
+    ctx = dict(ctx, erstellt=datetime.now().strftime("%Y-%m-%d %H:%M"), herkunft=ctx.get("herkunft") or herkunft())
     (ordner / "kennwerte.json").write_text(
         json.dumps(kennwerte_dict(ctx), indent=2, ensure_ascii=False, allow_nan=False))
     schreibe_landmarken(ordner / "landmarken.csv", t, punkte, score)
