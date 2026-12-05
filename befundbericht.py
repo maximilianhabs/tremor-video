@@ -100,7 +100,7 @@ FORMEN = [
     Form("Gesteigert physiologisch", "Gesteigert physiologisch 8–12", (8, 12), None, "Kern 8–12 Hz",
          "Halten/Aktion, feinschlägig, symmetrisch, kein Ruhetremor", "stabil"),
     Form("Medikamentös/toxisch", "Medikamentös 5–12 (substanzabhängig)", (5, 12), None,
-         "Kern 5–12 Hz (substanzabhängig)",
+         "Kern 5–12 Hz (substanzabhängig; Spanne nach Hedera et al. 2013)",
          "beidseitiger Haltetremor, oft wie verstärkt physiologisch; dosisabhängig, nicht progredient; "
          "auf die Einzelsubstanz schauen (Beispiel Lithium)",
          "mäßig, teils variabel; Abgrenzung zu gesteigert physiologisch und essentiell schwierig (Medikamentenanamnese)",
@@ -113,11 +113,17 @@ FORMEN = [
          "Substanz die substanzspezifische Literatur prüfen (Morgan et al. 2017)", unterzeile=True),
     Form("Dyston", "Dyston 3–7", (3, 7), None, "Kern 3–7 Hz (Literaturrand ausstehend)",
          "positionsabhängig", "häufig unregelmäßig"),
-    Form("Neuropathisch", "Neuropathisch 3–6", (3, 6), None, "Kern 3–6 Hz (Literatur ausstehend)",
+    Form("Neuropathisch", "Neuropathisch 3–6 (Lit. 2,8–6,5)", (3, 6), (2.8, 6.5),
+         "Kern 3–6 Hz (Literatur 2,8–6,5 Hz: Bain et al. 1996 2,8–5,5 Hz EMG; Saifee et al. 2013 im Mittel 6 Hz; "
+         "Silsby et al. 2023 Zeigefinger 6,5 Hz)",
          "postural", "oft unregelmäßig"),
-    Form("Zerebellär", "Zerebellär 3–4 (Lit. 2–5)", (3, 4), (2, 5), "Kern 3–4 Hz (Literatur 2–5 Hz, < 5)",
+    # Rand: obere Grenze < 5 Hz nach Bhatia 2018 (ohne Untergrenze), Untergrenze 2 Hz nach Hedera 2013 (dort 2–7 Hz)
+    Form("Zerebellär", "Zerebellär 3–4 (Lit. 2–5)", (3, 4), (2, 5),
+         "Kern 3–4 Hz (Literatur < 5 Hz nach Bhatia et al. 2018; Untergrenze 2 Hz nach Hedera et al. 2013, "
+         "dort 2–7 Hz)",
          "Intention", "stabil"),
-    Form("Holmes", "Holmes 2–4 (Lit. 2–5)", (2, 4), (2, 5), "Kern 2–4 Hz (Literatur 2–5 Hz, < 5)",
+    Form("Holmes", "Holmes 2–4 (Lit. 2–5)", (2, 4), (2, 5),
+         "Kern 2–4 Hz (Literatur < 5 Hz nach Bhatia et al. 2018; 2–5 Hz nach Hess & Pullman 2012)",
          "Ruhe, Halten und Intention", "mäßig stabil"),
     Form("Orthostatisch", "Orthostatisch 13–18 (nur Stehen)", (13, 18), None, "Kern 13–18 Hz",
          "nur im Stehen (Beine)", "sehr stabil"),
@@ -125,8 +131,10 @@ FORMEN = [
 KARTE_LEGENDE = "dunkel = Kernbereich (Arbeitswert), hell = Streuung in der Literatur, schraffiert = unscharf"
 KARTE_TITEL = "Frequenzbereiche der Tremorformen (Orientierung, kein Befund)"
 KARTE_HERKUNFT = ("Kernbereich: Arbeitswert dieses Projekts (typische Frequenz, vorläufig, ohne Normdaten). "
-                  "Heller Rand: in der Literatur beschriebene Streuung nach Bhatia et al. 2018 und Vial et al. 2019; "
-                  "medikamentös und Lithium nach Morgan et al. 2017, Çakmaklı et al. 2021 und Tyrer et al. 1981. "
+                  "Heller Rand: in der Literatur beschriebene Streuung nach Bhatia et al. 2018, Vial et al. 2019 und "
+                  "Hess & Pullman 2012; zerebellär nach Hedera et al. 2013, "
+                  "neuropathisch nach Bain et al. 1996, Saifee et al. 2013 und Silsby et al. 2023; medikamentös nach "
+                  "Hedera et al. 2013 und Morgan et al. 2017, Lithium nach Çakmaklı et al. 2021 und Tyrer et al. 1981. "
                   "Bereiche überlappen; Orientierung, kein Befund.")
 QUELLEN = [
     "Bhatia KP et al. Consensus statement on the classification of tremors. Mov Disord. 2018;33(1):75–87. "
@@ -139,6 +147,16 @@ QUELLEN = [
     "doi:10.29399/npa.27378",
     "Tyrer P, Lee I, Trotter C. Physiological characteristics of tremor after chronic lithium therapy. "
     "Br J Psychiatry. 1981;139:59–61. doi:10.1192/bjp.139.1.59",
+    "Hess CW, Pullman SL. Tremor: clinical phenomenology and assessment techniques. Tremor Other Hyperkinet Mov. "
+    "2012;2:02. doi:10.5334/tohm.115",
+    "Hedera P, Cibulčík F, Davis TL. Pharmacotherapy of essential tremor. J Cent Nerv Syst Dis. 2013;5. "
+    "doi:10.4137/JCNSD.S6561",
+    "Bain PG et al. Tremor associated with benign IgM paraproteinaemic neuropathy. Brain. 1996;119(Pt 3):789–799. "
+    "doi:10.1093/brain/119.3.789",
+    "Saifee TA et al. Tremor in inflammatory neuropathies. J Neurol Neurosurg Psychiatry. 2013;84(11):1282–1287. "
+    "doi:10.1136/jnnp-2012-303013",
+    "Silsby M et al. Chronic inflammatory demyelinating polyradiculoneuropathy-associated tremor: phenotype and "
+    "pathogenesis. Eur J Neurol. 2023;30(4):1059–1068. doi:10.1111/ene.15693",
 ]
 KERN_FARBE, RAND_FARBE, RAND_KONTUR = "#a3aab1", "#f4f5f7", "#bcc2c8"
 

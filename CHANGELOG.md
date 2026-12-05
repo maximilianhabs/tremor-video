@@ -11,7 +11,8 @@ ergibt 404, Content-Security-Policy im Messbericht, Zufallspasswort im Einrichtu
 3,003 Hz: 6,0 statt 3,0 Hz; bei 200 Schlägen/min, Ton 3,333 Hz, unverändert 3,35 Hz). Die Beispielaufnahmen vom 04.12.2026 bleiben unverändert.
 
 **Referenzbänder:** funktionell Literaturrand 6–11 Hz (Vial 2019), dyston ohne Literaturrand bis zur Primärquelle;
-Lithium zusätzlich nach Tyrer et al. 1981.
+Lithium zusätzlich nach Tyrer et al. 1981. Neuropathisch mit
+Literaturrand 2,8–6,5 Hz; fünf weitere Quellen, Herkunft je Grenze bei medikamentös, zerebellär und Holmes.
 
 **Validierung:** externer Frequenzvergleich an den publizierten Kieler Daten (Wolke et al. 2025; Motion Capture und
 IMU, 20 Personen), Skript `scripts/validierung_kiel.py`, Bericht `docs/VALIDIERUNG.md`. Dazu Metronom-Selbsttest der
