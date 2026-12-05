@@ -185,8 +185,9 @@ Tremorgipfel bei ~8 Hz kam nur als Nebenfrequenz. Jetzt wird im Welch-Spektrum
 (leicht geglättet, 0,5 Hz Boxcar) ein Hintergrund log10 P = a − b·log10 f über 2–25 Hz robust
 gefittet (iterativ, Gipfel > 1,5 robuste Sigma ausgeschlossen, Gewicht 1/f; Fallback:
 konstanter Median-Hintergrund, z. B. bei rauschfreien Sinus-Signalen). f0 = Frequenz des lokalen
-Maximums mit der größten Überhöhung P/Hintergrund in 3–25 Hz (Frequenz im feineren Periodogramm
-verfeinert). Überhöhung über 40 dB wird als „gesättigt“ behandelt, dort entscheidet die Leistung.
+Maximums mit der größten Überhöhung P/Hintergrund in 2–25 Hz (Frequenz im feineren Periodogramm
+verfeinert); unter 3 Hz zählt ein Gipfel nur ab 6 dB Überhöhung, damit Armschwanken nicht als
+Tremor gilt. Überhöhung über 40 dB wird als „gesättigt“ behandelt, dort entscheidet die Leistung.
 Kennwerte: `ueberhoehung_db`, `hintergrund_exponent`, `f0_roh_hz` (alter Argmax, nur zum
 Vergleich). Unter 6 dB: Warnung „kein klarer Tremorgipfel“, keine Nebenfrequenzen. Nebenfrequenzen
 brauchen ≥ 6 dB Überhöhung, ≥ 10 % Leistung des Hauptgipfels und 5 % Prominenz.

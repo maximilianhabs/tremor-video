@@ -268,7 +268,7 @@ def frequenzverlauf(kurve: dict, f0: float) -> dict | None:
     nfft = int(2 ** np.ceil(np.log2(8 * breite)))
     freq = np.fft.rfftfreq(nfft, 1.0 / fs)
     fenster = np.hanning(breite)
-    lo = max(analyse.HAUPT_BEREICH[0], f0 - VERLAUF_BAND_HZ)
+    lo = max(analyse.SUCH_BEREICH[0], f0 - VERLAUF_BAND_HZ)
     hi = min(analyse.HAUPT_BEREICH[1], f0 + VERLAUF_BAND_HZ)
     tm, fm, dbm = [], [], []
     for a, e in kurve["abschnitte"]:

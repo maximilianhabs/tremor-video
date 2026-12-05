@@ -6,6 +6,10 @@
 abgewiesene Anfragen lesen keinen Rumpf, höchstens 64 gleichzeitige Verbindungen, Abmelden, Start/Upload nach Löschen
 ergibt 404, Content-Security-Policy im Messbericht, Zufallspasswort im Einrichtungsskript.
 
+**Langsamer Tremor:** Hauptgipfelsuche ab 2 Hz statt 3 Hz, unter 3 Hz nur mit mindestens 6 dB Überhöhung
+(`SUCH_BEREICH`). Vorher wurde ein Tremor bei 3,0 Hz und darunter als Oberwelle gemeldet (Metronom bei 180 Schlägen/min, Ton
+3,003 Hz: 6,0 statt 3,0 Hz; bei 200 Schlägen/min, Ton 3,333 Hz, unverändert 3,35 Hz). Die Beispielaufnahmen vom 04.12.2026 bleiben unverändert.
+
 **Referenzbänder:** funktionell Literaturrand 6–11 Hz (Vial 2019), dyston ohne Literaturrand bis zur Primärquelle;
 Lithium zusätzlich nach Tyrer et al. 1981.
 
