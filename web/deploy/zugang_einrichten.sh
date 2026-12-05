@@ -17,6 +17,8 @@ ENV_DATEI="$HIER/betrieb.env"
 for v in TREMOR_DOMAIN TREMOR_IMPRESSUM_URL CADDY_IMAGE CADDY_ORDNER CADDY_CONTAINER CADDY_PRUEF_DOMAIN; do
   [ -n "${!v:-}" ] || { echo "STOPP: $v fehlt oder ist leer in $ENV_DATEI."; exit 1; }
 done
+# ~ in betrieb.env wird beim Einlesen lokal zum Mac-Home expandiert; fuer den Server wieder als ~/ weitergeben
+case "$CADDY_ORDNER" in "$HOME") CADDY_ORDNER="~";; "$HOME"/*) CADDY_ORDNER="~/${CADDY_ORDNER#"$HOME"/}";; esac
 CADDY_NACHBARN=${CADDY_NACHBARN:-}   # optional: weitere Domains des Caddys, die am Ende nur angezeigt werden
 case "$TREMOR_DOMAIN" in *[!A-Za-z0-9.-]*) echo "STOPP: TREMOR_DOMAIN enthaelt unzulaessige Zeichen."; exit 1;; esac
 # Impressum-Link: nur https, keine Leer-, Anfuehrungs-, Spitzklammer-, Gravis- oder Backslash-Zeichen (wie server.py);
@@ -100,16 +102,28 @@ if [ "$TROCKEN" = 1 ]; then caddy_umstellen; exit 0; fi
 # ---- Passwort --------------------------------------------------------------------------------------------------
 VORHANDEN=""
 if [ -f "$ABLAGE" ]; then VORHANDEN=$(sed -n 's/^Passwort: //p' "$ABLAGE" | head -n 1); fi
+MINDEST=8   # Betreiberentscheidung; das erzeugte Zufallspasswort hat 32 Zeichen
 HINWEIS=""
 [ -n "$VORHANDEN" ] && HINWEIS=", Enter = vorhandenes uebernehmen"
-IFS= read -r -s -p "Passwort (mind. 8 Zeichen$HINWEIS): " PASSWORT; echo
+[ -z "$VORHANDEN" ] && HINWEIS=", Enter = Zufallspasswort erzeugen"
+if [ -n "$VORHANDEN" ] && [ "${#VORHANDEN}" -lt "$MINDEST" ]; then
+  echo "Hinweis: Das vorhandene Passwort hat weniger als $MINDEST Zeichen und wird nicht uebernommen."
+  VORHANDEN=""
+  HINWEIS=", Enter = Zufallspasswort erzeugen"
+fi
+IFS= read -r -s -p "Passwort (mind. $MINDEST Zeichen$HINWEIS): " PASSWORT; echo
 if [ -z "$PASSWORT" ] && [ -n "$VORHANDEN" ]; then
   PASSWORT=$VORHANDEN
+elif [ -z "$PASSWORT" ]; then
+  # 24 Zufallsbytes -> 32 Zeichen Base64; / + = werden ersetzt bzw. entfernt (keine ' oder \ moeglich)
+  PASSWORT=$(openssl rand -base64 24 | tr -d '\n=' | tr '/+' 'xy')
+  [ "${#PASSWORT}" -ge "$MINDEST" ] || { echo "Zufallspasswort konnte nicht erzeugt werden (openssl)."; exit 1; }
+  echo "Erzeugtes Passwort (wird nur jetzt angezeigt, bitte sicher notieren): $PASSWORT"
 else
   IFS= read -r -s -p "Passwort wiederholen: " NOCHMAL; echo
   [ "$PASSWORT" = "$NOCHMAL" ] || { echo "Passwoerter verschieden."; exit 1; }
 fi
-[ "${#PASSWORT}" -ge 8 ] && [ "${#PASSWORT}" -le 200 ] || { echo "Passwort: 8 bis 200 Zeichen."; exit 1; }
+[ "${#PASSWORT}" -ge "$MINDEST" ] && [ "${#PASSWORT}" -le 200 ] || { echo "Passwort: $MINDEST bis 200 Zeichen."; exit 1; }
 case "$PASSWORT" in *[[:cntrl:]]*) echo "Passwort: keine Steuerzeichen (Tabulator, Zeilenumbruch)."; exit 1;; esac
 # Einzige Einschraenkung der env_file-Schreibweise: ein \ darf nicht am Ende oder direkt vor ' stehen
 case "$PASSWORT" in *\\|*\\\'*) echo "Passwort: \\ nicht am Ende und nicht direkt vor '."; exit 1;; esac

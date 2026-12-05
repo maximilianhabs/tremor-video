@@ -108,15 +108,15 @@ def test_referenzband_und_tabellenzeile_medikamentoes():
 
 
 def test_kern_und_randbereiche_nach_vorgabe():
-    erwartet = {"Parkinson": ((4, 6), (4, 7)), "Essentiell": ((5, 9), (4, 12)), "Funktionell": ((4, 7), (4, 11)),
-                "Gesteigert": ((8, 12), None), "Lithium": ((8, 12), None), "Dyston": ((3, 7), (3, 8)),
+    erwartet = {"Parkinson": ((4, 6), (4, 7)), "Essentiell": ((5, 9), (4, 12)), "Funktionell": ((4, 7), (6, 11)),
+                "Gesteigert": ((8, 12), None), "Lithium": ((8, 12), None), "Dyston": ((3, 7), None),
                 "Neuropathisch": ((3, 6), None), "Zerebellär": ((3, 4), (2, 5)), "Holmes": ((2, 4), (2, 5)),
                 "Orthostatisch": ((13, 18), None)}
     for name, (kern, rand) in erwartet.items():
         f = _form(name)
         assert (f.kern, f.rand) == (kern, rand), name
-        if rand:       # Randbereich umschliesst den Kern
-            assert rand[0] <= kern[0] and kern[1] <= rand[1] and f"Lit. {rand[0]}–{rand[1]}" in f.karte
+        if rand:       # Randbereich ueberlappt den Kern (funktionell: Literatur 6–11 liegt teils darueber)
+            assert rand[0] < kern[1] and kern[0] < rand[1] and f"Lit. {rand[0]}–{rand[1]}" in f.karte
     namen = [f.name for f in bb.FORMEN]
     lith = _form("Lithium")
     assert lith.unterzeile and namen.index(lith.name) == namen.index(_form("Medikamentös").name) + 1
@@ -181,3 +181,20 @@ def test_seitenpaar_nur_aus_derselben_aufnahme():
     assert "Aufnahme B" in paare[0][0]
     kacheln["br"].sd = None                                  # ohne Verlauf kein Paar
     assert bb.vergleichs_paare(_haupt(*(("halte", k) for k in kacheln.values())))[0] == []
+
+
+# --- CSP im Bericht ---------------------------------------------------------------------------------
+def test_bericht_traegt_csp_und_laedt_nichts_von_aussen():
+    import inspect
+    import re
+    from datetime import datetime
+    from pathlib import Path
+    a = NS(buchstabe="A", datum=datetime(2026, 1, 2))
+    text = bb.erzeuge_leer([a], "P07")
+    assert bb.CSP_META in text and text.index(bb.CSP_META) < text.index("<style>")
+    assert "default-src 'none'" in bb.CSP_META and "img-src data:" in bb.CSP_META
+    assert "script-src" not in bb.CSP_META and "<script" not in text
+    assert not re.findall(r"""(?:src|href)\s*=\s*["']?(?:file:|https?:)""", text)
+    assert "url(" not in bb.CSS and "@import" not in bb.CSS
+    for f in (bb.erzeuge_html, bb.erzeuge_kompakt_html):          # alle drei Kopfzeilen setzen das meta
+        assert "{CSP_META}" in inspect.getsource(f)
