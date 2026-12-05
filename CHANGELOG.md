@@ -13,6 +13,10 @@ ergibt 404, Content-Security-Policy im Messbericht, Zufallspasswort im Einrichtu
 **Referenzbänder:** funktionell Literaturrand 6–11 Hz (Vial 2019), dyston ohne Literaturrand bis zur Primärquelle;
 Lithium zusätzlich nach Tyrer et al. 1981.
 
+**Validierung:** externer Frequenzvergleich an den publizierten Kieler Daten (Wolke et al. 2025; Motion Capture und
+IMU, 20 Personen), Skript `scripts/validierung_kiel.py`, Bericht `docs/VALIDIERUNG.md`. Dazu Metronom-Selbsttest der
+ganzen Kette mit Sollfrequenz aus der Tonspur; er hat die Lücke bei 3 Hz aufgedeckt (siehe „Langsamer Tremor“).
+
 **Messbericht findet Umlaut-Dateien:** macOS liefert Umlaute in Dateinamen teils zerlegt (NFD), `kennwerte.json`
 speichert sie zusammengesetzt (NFC). Namen werden jetzt normalisiert verglichen; vorher wurden solche Aufnahmen
 übersprungen.
