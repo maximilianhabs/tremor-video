@@ -1,5 +1,14 @@
 # Änderungen
 
+## Unveröffentlicht
+
+**Weboberfläche, Sicherheit:** Anmeldebremse sperrt nicht mehr alle (Verzögerung statt globaler Sperre, IPv6 je /64),
+abgewiesene Anfragen lesen keinen Rumpf, höchstens 64 gleichzeitige Verbindungen, Abmelden, Start/Upload nach Löschen
+ergibt 404, Content-Security-Policy im Messbericht, Zufallspasswort im Einrichtungsskript.
+
+**Referenzbänder:** funktionell Literaturrand 6–11 Hz (Vial 2019), dyston ohne Literaturrand bis zur Primärquelle;
+Lithium zusätzlich nach Tyrer et al. 1981.
+
 ## 0.1.0 (unveröffentlicht)
 
 Als privater Prototyp entstanden, eigenständiges Repo seit 05.12.2026. Die Git-Historie beginnt mit diesem Stand.

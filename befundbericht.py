@@ -93,8 +93,9 @@ FORMEN = [
          "Ruhe; Wiederauftreten beim Halten nach Latenz", "sehr stabil"),
     Form("Essentiell", "Essentiell 5–9 (Lit. 4–12)", (5, 9), (4, 12), "Kern 5–9 Hz (Literatur 4–12 Hz)",
          "Halten/Aktion, selten Ruhe", "relativ stabil"),
-    Form("Funktionell", "Funktionell 4–7 (Lit. 4–11, variabel)", (4, 7), (4, 11),
-         "Kern 4–7 Hz (Literatur 4–11 Hz), variabel",
+    # Rand nach Vial 2019 ("usually ... between 6 and 11 Hz"); umschliesst den Kern bewusst nicht
+    Form("Funktionell", "Funktionell 4–7 (Lit. 6–11, variabel)", (4, 7), (6, 11),
+         "Kern 4–7 Hz (Literatur 6–11 Hz), variabel",
          "Frequenz und Amplitude schwanken stark; Entrainment positiv, Distraktion reduziert", "variabel"),
     Form("Gesteigert physiologisch", "Gesteigert physiologisch 8–12", (8, 12), None, "Kern 8–12 Hz",
          "Halten/Aktion, feinschlägig, symmetrisch, kein Ruhetremor", "stabil"),
@@ -105,11 +106,12 @@ FORMEN = [
          "mäßig, teils variabel; Abgrenzung zu gesteigert physiologisch und essentiell schwierig (Medikamentenanamnese)",
          unscharf=True),
     Form("Lithium (Beispiel einer Substanz)", "– Lithium 8–12", (8, 12), None,
-         "Kern 8–12 Hz (mittlere Gipfelfrequenz 8,0 Hz)",
-         "Halte-/Aktionstremor, feinschlägig, oft dosisabhängig",
+         "Kern 8–12 Hz (mittlere Gipfelfrequenz 8,0 Hz, n = 10)",
+         "Halte-/Aktionstremor, feinschlägig, oft dosisabhängig; unter Langzeittherapie niedrigere "
+         "Gipfelfrequenz möglich (Tyrer et al. 1981)",
          "schwer abgrenzbar von gesteigert physiologischem und essentiellem Tremor; für den Verdacht auf eine "
          "Substanz die substanzspezifische Literatur prüfen (Morgan et al. 2017)", unterzeile=True),
-    Form("Dyston", "Dyston 3–7 (Lit. 3–8)", (3, 7), (3, 8), "Kern 3–7 Hz (Literatur 3–8 Hz)",
+    Form("Dyston", "Dyston 3–7", (3, 7), None, "Kern 3–7 Hz (Literaturrand ausstehend)",
          "positionsabhängig", "häufig unregelmäßig"),
     Form("Neuropathisch", "Neuropathisch 3–6", (3, 6), None, "Kern 3–6 Hz (Literatur ausstehend)",
          "postural", "oft unregelmäßig"),
@@ -124,7 +126,8 @@ KARTE_LEGENDE = "dunkel = Kernbereich (Arbeitswert), hell = Streuung in der Lite
 KARTE_TITEL = "Frequenzbereiche der Tremorformen (Orientierung, kein Befund)"
 KARTE_HERKUNFT = ("Kernbereich: Arbeitswert dieses Projekts (typische Frequenz, vorläufig, ohne Normdaten). "
                   "Heller Rand: in der Literatur beschriebene Streuung nach Bhatia et al. 2018 und Vial et al. 2019; "
-                  "medikamentös und Lithium nach Morgan et al. 2017. Bereiche überlappen; Orientierung, kein Befund.")
+                  "medikamentös und Lithium nach Morgan et al. 2017, Çakmaklı et al. 2021 und Tyrer et al. 1981. "
+                  "Bereiche überlappen; Orientierung, kein Befund.")
 QUELLEN = [
     "Bhatia KP et al. Consensus statement on the classification of tremors. Mov Disord. 2018;33(1):75–87. "
     "doi:10.1002/mds.27121",
@@ -134,6 +137,8 @@ QUELLEN = [
     "Tremor Other Hyperkinet Mov. 2017;7:442. doi:10.7916/D8FJ2V9Q",
     "Çakmaklı GY et al. Spectral analysis of lithium tremor. Noro Psikiyatr Ars. 2021;58(4):268–273. "
     "doi:10.29399/npa.27378",
+    "Tyrer P, Lee I, Trotter C. Physiological characteristics of tremor after chronic lithium therapy. "
+    "Br J Psychiatry. 1981;139:59–61. doi:10.1192/bjp.139.1.59",
 ]
 KERN_FARBE, RAND_FARBE, RAND_KONTUR = "#a3aab1", "#f4f5f7", "#bcc2c8"
 
@@ -1630,6 +1635,9 @@ def vergleichs_paare(haupt: dict) -> tuple[list, str]:
 
 
 # Druck: @page-Randfeld setzt den Hinweis auf jede Seite, ohne Inhalt zu verdecken
+# Der Bericht braucht weder Skripte noch Netz: nur Inline-Stil und eingebettete data:-Bilder (Standbilder).
+CSP_META = ('<meta http-equiv="Content-Security-Policy" '
+            'content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'">')
 INTERN_HINWEIS = ('<style>@page{@top-right{content:"Interne Fassung – enthält Fotos";color:#c0262b;'
                   'font:600 7pt Helvetica,Arial,sans-serif}}</style>'
                   '<p class="intern">Interne Fassung – enthält Fotos der untersuchten Person</p>')
@@ -1638,7 +1646,8 @@ INTERN_HINWEIS = ('<style>@page{@top-right{content:"Interne Fassung – enthält
 def erzeuge_leer(aufnahmen: list[Aufnahme], kennung: str | None, zusatz: list[str] = ()) -> str:
     """Bericht, wenn in keiner Aufnahme eine Hand erkannt wurde (gueltiges Ergebnis)."""
     saetze = "".join(f"<p>{esc(t)}</p>" for t in kurzbefund({}, ohne_hand=[a.buchstabe for a in aufnahmen]) + list(zusatz))
-    return ('<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Videogestützte Tremoranalyse</title>'
+    return ('<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">'
+            f'{CSP_META}<title>Videogestützte Tremoranalyse</title>'
             f'<style>{CSS}</style></head><body><main class="seite"><header class="kopf">'
             '<p class="hinweis">Experimentelles Messverfahren, kein Medizinprodukt · Forschung und Lehre, keine Diagnose</p><h1>Videogestützte Tremoranalyse</h1>'
             f'<dl class="felder">{kennung_feld(aufnahmen, kennung)}'
@@ -1679,7 +1688,7 @@ def erzeuge_html(aufnahmen: list[Aufnahme], kennung: str | None = None, standbil
                       f"{de(max(f for f, _ in klare))} Hz" if klare else "Keine klaren Gipfel")
                      + (f"; {', '.join(ohne)} ohne übereinstimmenden Gipfel oder nicht beurteilbar" if ohne else ""))
 
-    o = [f'<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    o = [f'<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">{CSP_META}<meta name="viewport" content="width=device-width,initial-scale=1">'
          f"<title>Videogestützte Tremoranalyse – Messbericht {datum_text}</title><style>{CSS}</style></head>"
          '<body><main class="seite">']
     # Kopf
@@ -1908,7 +1917,7 @@ def erzeuge_kompakt_html(aufnahmen: list[Aufnahme], kennung: str | None = None,
                       if klare else "Keine klaren Gipfel")
                      + (f"; {', '.join(ohne)} ohne übereinstimmenden Gipfel oder nicht beurteilbar" if ohne else ""))
 
-    o = ['<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">'
+    o = [f'<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">{CSP_META}'
          f"<title>Videogestützte Tremoranalyse – Messbericht (kompakt) {datum_text}</title>"
          f'<style>{CSS}{CSS_KOMPAKT}</style></head><body><main class="seite k">']
     # --- Seite 1: Kopf, Kurzbefund, Matrix

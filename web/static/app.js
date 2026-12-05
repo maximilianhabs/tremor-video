@@ -617,6 +617,16 @@ $("neu").addEventListener("click", () => {
   zuruecksetzen();
 });
 
+// nur im Netzbetrieb vorhanden: das Cookie wird geloescht, dann zeigt die Startseite die Anmeldung
+if ($("abmelden")) {
+  $("abmelden").addEventListener("click", async () => {
+    abgemeldet = true; // unterdrueckt die 401-Behandlung der Sitzungspruefung
+    sessionStorage.clear();
+    try { await fetch("/abmelden", { method: "POST", headers: KOPF }); } catch (fehler) { /* Neuladen zeigt den Stand */ }
+    location.assign("/");
+  });
+}
+
 knopf();
 ladeRaten();
 setInterval(() => { if (!$("balken").hidden && $("restzeit").textContent) zeigeRest(true); }, 1000);

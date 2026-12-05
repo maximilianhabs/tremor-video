@@ -72,3 +72,4 @@ footer{margin-top:2rem;border-top:1px solid var(--linie);font-size:.9rem;color:v
 /* breit: Hinweis vollstaendig offen, ohne Aufklappzeile; schmal: app.js schliesst ihn */
 @media (min-width:640px){#hinweis-mehr>summary{display:none}}
 footer a{color:var(--petrol)}
+footer .links button{border:0;background:none;padding:0;margin:0;font-size:.9rem;color:var(--leise);text-decoration:underline}

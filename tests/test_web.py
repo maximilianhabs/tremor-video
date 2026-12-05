@@ -782,17 +782,180 @@ def test_anmeldung_prueft_herkunft_und_rumpf(netz):
 
 def test_bremse_je_client_und_gesamt(netz, monkeypatch):
     jetzt = [1000.0]
+    schlaf = []
     monkeypatch.setattr(web.time, "monotonic", lambda: jetzt[0])
+    monkeypatch.setattr(web.time, "sleep", schlaf.append)       # Verzoegerung aufzeichnen statt abwarten
     for i in range(web.FEHLVERSUCHE_JE_CLIENT):                 # erfundene Eintraege davor helfen nicht
         assert anmelden(netz, "falsch", f"10.0.0.{i}, 198.51.100.7")[0] == 401
     status, kopf, daten = anmelden(netz, client="198.51.100.7")
     assert status == 429 and "Set-Cookie" not in kopf and "warten" in json.loads(daten)["fehler"]
     assert anmelden(netz, client="198.51.100.8")[0] == 200
+    assert schlaf == []
     for i in range(web.FEHLVERSUCHE_GESAMT - web.FEHLVERSUCHE_JE_CLIENT):
         assert anmelden(netz, "falsch", f"192.0.2.{i}")[0] == 401
-    assert anmelden(netz, client="198.51.100.9")[0] == 429
+    # Gesamtgrenze: kein Aussperren aller, aber gebremst; die Grenze je Client bleibt hart
+    assert anmelden(netz, client="198.51.100.7")[0] == 429
+    assert anmelden(netz, client="198.51.100.9")[0] == 200
+    assert schlaf == [web.GLOBAL_VERZOEGERUNG_S]
+    assert anmelden(netz, "falsch", "198.51.100.10")[0] == 401 and len(schlaf) == 2
     jetzt[0] += web.FENSTER_S + 1
     assert anmelden(netz, client="198.51.100.7")[0] == 200
+    assert len(schlaf) == 2
+
+
+def test_bremse_nach_30_fehlversuchen_laesst_neuen_client_mit_richtigem_passwort_ein(netz, monkeypatch):
+    schlaf = []
+    monkeypatch.setattr(web.time, "sleep", schlaf.append)
+    for i in range(web.FEHLVERSUCHE_GESAMT):
+        assert anmelden(netz, "falsch", f"192.0.2.{i}")[0] == 401
+    assert anmelden(netz, client="203.0.113.99")[0] == 200
+    assert 1 <= web.GLOBAL_VERZOEGERUNG_S <= 2 and schlaf == [web.GLOBAL_VERZOEGERUNG_S]
+
+
+def test_bremse_fasst_ipv6_je_64er_praefix_zusammen(netz):
+    for i in range(1, web.FEHLVERSUCHE_JE_CLIENT + 1):
+        assert anmelden(netz, "falsch", f"2001:db8::{i}")[0] == 401
+    assert anmelden(netz, client="2001:db8::6")[0] == 429
+    assert anmelden(netz, client="2001:db8:0:0:ffff::1")[0] == 429            # gleiches /64
+    assert anmelden(netz, client="2001:db8:0:1::1")[0] == 200                 # anderes /64
+    # IPv4 und IPv4-mapped IPv6 sind dieselbe einzelne Adresse
+    for _ in range(web.FEHLVERSUCHE_JE_CLIENT):
+        assert anmelden(netz, "falsch", "198.51.100.7")[0] == 401
+    assert anmelden(netz, client="::ffff:198.51.100.7")[0] == 429
+    assert anmelden(netz, client="198.51.100.8")[0] == 200
+
+
+def test_fehlversuche_hoechstens_eine_zaehlzeile_je_fenster(netz, monkeypatch, capfd):
+    jetzt = [1000.0]
+    monkeypatch.setattr(web.time, "monotonic", lambda: jetzt[0])
+    netz.zugang._log_start = jetzt[0]
+    for i in range(3):
+        assert anmelden(netz, "falsch-geheim", f"192.0.2.{i}")[0] == 401
+    assert capfd.readouterr().err == ""
+    jetzt[0] += web.FENSTER_S + 1
+    assert anmelden(netz, "falsch-geheim", "192.0.2.9")[0] == 401
+    aus = capfd.readouterr().err
+    assert aus.count("\n") == 1 and "3 Fehlversuche" in aus
+    assert "192.0.2" not in aus and "falsch-geheim" not in aus
+
+
+def test_abweisung_ohne_anmeldung_liest_keinen_rumpf(netz):
+    port = netz.server_address[1]
+    with socket.create_connection(("127.0.0.1", port), timeout=3) as c:
+        c.sendall(f"POST /api/jobs HTTP/1.1\r\nHost: {NAME}\r\nOrigin: https://{NAME}\r\nX-Tremor: 1\r\n"
+                  "Content-Length: 1000000\r\n\r\n".encode())
+        start = time.monotonic()
+        antwort = c.recv(4096)
+        assert antwort.startswith(b"HTTP/1.0 401") or antwort.startswith(b"HTTP/1.1 401")
+        assert time.monotonic() - start < 2
+        c.settimeout(3)
+        while c.recv(4096):                      # Server schliesst, ohne den Rumpf abzuwarten
+            pass
+
+
+def test_verbindungen_sind_begrenzt_und_upload_geht(netz, monkeypatch):
+    assert web.MAX_VERBINDUNGEN == 64 and netz._verbindungen._value == web.MAX_VERBINDUNGEN
+    cookie = sitzung(netz)
+    mit = {**HERKUNFT, "Cookie": cookie}
+    jid = json.loads(ruf(netz, "POST", "/api/jobs", host=NAME, kopf=mit)[2])["id"]
+    assert ruf(netz, "PUT", f"/api/jobs/{jid}/ruhe", b"v" * 100_000, {**mit, "X-Format": "mov"}, host=NAME)[0] == 201
+    port = netz.server_address[1]
+    offen = [socket.create_connection(("127.0.0.1", port)) for _ in range(web.MAX_VERBINDUNGEN)]
+    try:
+        for _ in range(100):
+            if netz._verbindungen._value == 0:
+                break
+            time.sleep(0.02)
+        assert netz._verbindungen._value == 0
+        with socket.create_connection(("127.0.0.1", port), timeout=3) as extra:      # Ueberlauf: sofort zu
+            try:
+                extra.sendall(b"GET / HTTP/1.1\r\n\r\n")
+                assert extra.recv(100) == b""
+            except ConnectionResetError:            # auch ein Reset heisst: ohne Antwort geschlossen
+                pass
+    finally:
+        for c in offen:
+            c.close()
+    for _ in range(100):
+        if netz._verbindungen._value == web.MAX_VERBINDUNGEN:
+            break
+        time.sleep(0.02)
+    assert netz._verbindungen._value == web.MAX_VERBINDUNGEN
+    assert ruf(netz, "GET", "/app.js", host=NAME, kopf={"Cookie": cookie})[0] == 200
+
+
+def test_start_und_upload_nach_gleichzeitigem_loeschen_sind_404(dienst, monkeypatch):
+    server, stub = dienst
+    v = server.verwaltung
+    jid = neuer_job(server)
+    assert hochladen(server, jid) == 201
+    job = v.jobs[jid]
+    monkeypatch.setattr(v, "hole", lambda _: job)       # die Anfrage hatte den Auftrag schon in der Hand
+    job.geloescht = True                                # ... als die Loeschung kam
+    assert starten(server, jid) == 404
+    assert hochladen(server, jid, "halte") == 404
+    assert v.wartend == [] and job.zustand == "angelegt" and stub.aufrufe == []
+
+
+def test_arbeiter_entfernt_uebersprungenen_geloeschten_auftrag_aus_wartend(dienst):
+    server, _ = dienst
+    v = server.verwaltung
+    jid = neuer_job(server)
+    job = v.jobs[jid]
+    with v.lock:
+        job.geloescht = True
+        v.wartend.append(job.id)
+    v.warteschlange.put(job)
+    for _ in range(100):
+        if not v.wartend:
+            break
+        time.sleep(0.02)
+    assert v.wartend == []
+
+
+def test_abmelden_loescht_das_cookie(netz):
+    cookie = sitzung(netz)
+    mit = {**HERKUNFT, "Cookie": cookie}
+    assert ruf(netz, "GET", "/app.js", host=NAME, kopf={"Cookie": cookie})[0] == 200
+    assert 'id="abmelden"' in ruf(netz, "GET", "/", host=NAME, kopf={"Cookie": cookie})[2].decode()
+    assert ruf(netz, "POST", "/abmelden", host=NAME, kopf={"Cookie": cookie})[0] == 403       # ohne Herkunft
+    assert ruf(netz, "POST", "/abmelden", host=NAME, kopf=mit, schutz=False)[0] == 403
+    status, kopf, _ = ruf(netz, "POST", "/abmelden", host=NAME, kopf=mit)
+    assert status == 200
+    teile = kopf["Set-Cookie"].split("; ")
+    assert teile[0] == f"{web.COOKIE}="
+    assert {"Max-Age=0", "Path=/", "HttpOnly", "Secure", "SameSite=Strict"} <= set(teile[1:])
+    assert ruf(netz, "GET", "/app.js", host=NAME)[0] == 401                  # Browser sendet kein Cookie mehr
+    assert ruf(netz, "GET", "/api/jobs/" + "0" * 24, host=NAME)[0] == 401
+
+
+def test_abmelden_nur_im_netzbetrieb_sichtbar(dienst):
+    assert 'id="abmelden"' not in ruf(dienst[0], "GET", "/")[2].decode()
+    assert ruf(dienst[0], "POST", "/abmelden")[0] == 404
+
+
+def test_abmeldeknopf_ohne_inline_skript():
+    statisch = Path(__file__).resolve().parents[1] / "web" / "static"
+    assert "<script>" not in (statisch / "index.html").read_text() and "onclick" not in web.ABMELDEN_NETZ
+    assert "innerHTML" not in (statisch / "app.js").read_text()
+
+
+def test_bericht_html_kommt_mit_bericht_csp(dienst):
+    server, _ = dienst
+    jid = neuer_job(server)
+    hochladen(server, jid)
+    assert starten(server, jid) == 202
+    assert warte(server, jid)["zustand"] == "fertig"
+    kopf = ruf(server, "GET", f"/api/jobs/{jid}/bericht.html")[1]
+    assert kopf["Content-Security-Policy"] == web.CSP_BERICHT
+
+
+def test_passwort_mindestlaenge_8(tmp_path):
+    assert web.PASSWORT_MIN == 8
+    with pytest.raises(RuntimeError, match="8"):
+        web.Server(0, tmp_path / "b", Stub(), hostname=NAME, passwort="a" * 7, impressum_url="https://example.org/i")
+    web.Server(0, tmp_path / "b", Stub(), hostname=NAME, passwort="a" * 8,
+               impressum_url="https://example.org/i").server_close()
 
 
 @pytest.mark.parametrize("passwort", [None, "", "kurz123"])

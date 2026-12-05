@@ -25,6 +25,7 @@ import filecmp
 import hashlib
 import hmac
 import html
+import ipaddress
 import json
 import os
 import queue
@@ -63,6 +64,8 @@ DATENSCHUTZ_NETZ = (
 RECHTLICHES = re.compile(r"<!--rechtliches-->.*?<!--/rechtliches-->", re.S)
 RECHTLICHES_NETZ = ('<p class="links"><a href="{impressum}" rel="noopener noreferrer">Impressum</a> · '
                     '<a href="/datenschutz">Datenschutz</a></p>')
+ABMELDEN = re.compile(r"<!--abmelden-->.*?<!--/abmelden-->", re.S)
+ABMELDEN_NETZ = '<p class="links"><button type="button" id="abmelden">Abmelden</button></p>'
 HOSTER_BLOCK = re.compile(r"<!--hoster-->(.*?)<!--/hoster-->", re.S)
 PLATZHALTER = re.compile(r"\{(impressum|host|hoster)\}")
 IMPRESSUM_URL = re.compile(r"https://[^\s\"'<>`\\]+")
@@ -75,13 +78,16 @@ JOB_ID = re.compile(r"[0-9a-f]{24}")
 KENNUNG = re.compile(r"[A-Za-z0-9_-]{0,20}")
 ANTI_CSRF = "X-Tremor"                          # eigener Header: erzwingt bei Fremdseiten einen Preflight
 
-PASSWORT_MIN = 8
+PASSWORT_MIN = 8   # Betreiberentscheidung; zufaellige 32 Zeichen empfohlen (zugang_einrichten.sh)
 SITZUNG_S = 12 * 3600
 COOKIE = "__Host-tremor"                        # Praefix: nur mit Secure, Path=/ und ohne Domain annehmbar
 ANMELDUNG_MAX_BYTES = 2048
 FENSTER_S = 60
 FEHLVERSUCHE_JE_CLIENT = 5                      # je Fenster
 FEHLVERSUCHE_GESAMT = 30
+GLOBAL_VERZOEGERUNG_S = 1.5                     # bei erreichter Gesamtgrenze: Antwort bremsen statt alle auszusperren
+MAX_VERBINDUNGEN = 64
+KLEINER_RUMPF = 64 * 1024                       # so viel Rumpf wird bei einer Abweisung noch gelesen
 
 NAMEN = {"ruhe": "Ruheaufnahme", "halte": "Armhalteversuch"}
 STATIK = {"/": ("index.html", "text/html; charset=utf-8"),
@@ -645,6 +651,8 @@ class Verwaltung:
                 return
             with self.lock:
                 if job.geloescht or self.ende.is_set():
+                    if job.id in self.wartend:
+                        self.wartend.remove(job.id)
                     continue
                 self.aktiv = job
                 job.zustand = "laeuft"
@@ -711,23 +719,52 @@ class Zugang:
         self._schluessel = secrets.token_bytes(32)      # je Serverstart neu: ein Neustart meldet alle ab
         self._lock = threading.Lock()
         self._fehlversuche: list[tuple[float, str]] = []
+        self._log_start, self._log_zahl = time.monotonic(), 0
 
     @staticmethod
     def _abdruck(text: str) -> bytes:
         return hashlib.sha256(unicodedata.normalize("NFC", text).encode("utf-8", "surrogatepass")).digest()
 
+    @staticmethod
+    def _gruppe(client: str) -> str:
+        """IPv6 auf das /64-Praefix (ein Anschluss hat meist ein ganzes /64), IPv4 und IPv4-mapped einzeln."""
+        try:
+            ip = ipaddress.ip_address(client.split("%")[0])
+        except ValueError:
+            return client
+        if ip.version == 6:
+            if ip.ipv4_mapped is not None:
+                return str(ip.ipv4_mapped)
+            return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+        return str(ip)
+
+    def _zaehle_fehlversuch(self, jetzt: float) -> None:
+        """Hoechstens eine Zeile je Fenster, ohne IP und Passwort (Aufrufer haelt den Lock)."""
+        if jetzt - self._log_start >= FENSTER_S:
+            if self._log_zahl:
+                print(f"Anmeldung: {self._log_zahl} Fehlversuche in der letzten Minute", file=sys.stderr, flush=True)
+            self._log_start, self._log_zahl = jetzt, 0
+        self._log_zahl += 1
+
     def pruefe(self, passwort: str, client: str) -> int:
-        """-> 200, 401 (falsch) oder 429 (gebremst, das Passwort wird dann nicht mehr verglichen)."""
+        """-> 200, 401 (falsch) oder 429 (Grenze dieses Clients erreicht, das Passwort wird nicht verglichen).
+        Ist nur die Gesamtgrenze erreicht, wird verzoegert (ausserhalb des Locks) und normal geprueft."""
+        client = self._gruppe(client)
         with self._lock:                                # Zaehlen und Vergleichen unteilbar
             jetzt = time.monotonic()
             self._fehlversuche = [(t, c) for t, c in self._fehlversuche if jetzt - t < FENSTER_S]
-            if (len(self._fehlversuche) >= FEHLVERSUCHE_GESAMT
-                    or sum(c == client for _, c in self._fehlversuche) >= FEHLVERSUCHE_JE_CLIENT):
+            if sum(c == client for _, c in self._fehlversuche) >= FEHLVERSUCHE_JE_CLIENT:
                 return 429
+            gebremst = len(self._fehlversuche) >= FEHLVERSUCHE_GESAMT
             if hmac.compare_digest(self._abdruck(passwort), self._soll):
-                return 200
-            self._fehlversuche.append((jetzt, client))
-            return 401
+                code = 200
+            else:
+                self._fehlversuche.append((jetzt, client))
+                self._zaehle_fehlversuch(jetzt)
+                code = 401
+        if gebremst:
+            time.sleep(GLOBAL_VERZOEGERUNG_S)
+        return code
 
     def _signatur(self, ablauf: str) -> str:
         return hmac.new(self._schluessel, ablauf.encode(), hashlib.sha256).hexdigest()
@@ -767,10 +804,11 @@ class Handler(BaseHTTPRequestHandler):
         self._sende(code, json.dumps(obj).encode(), "application/json; charset=utf-8")
 
     def _fehler(self, code: int, text: str) -> None:
-        # kleine Rumpfdaten noch lesen, sonst sieht der Browser statt der Antwort einen Verbindungsabbruch
+        # kleinen Rumpf nur bei angemeldeten Clients noch lesen (sonst sieht der Browser statt der Antwort einen
+        # Verbindungsabbruch); Unangemeldete koennen so keinen Faden mit langsam tropfendem Rumpf festhalten
         self.close_connection = True
         rest = self._laenge()
-        if rest and rest <= 1 << 20 and not getattr(self, "_gelesen", False):
+        if rest and rest <= KLEINER_RUMPF and not getattr(self, "_gelesen", False) and self._angemeldet():
             self._gelesen = True
             self.rfile.read(rest)
         self._json(code, {"fehler": text})
@@ -838,6 +876,11 @@ class Handler(BaseHTTPRequestHandler):
                       "HttpOnly; Secure; SameSite=Strict")
             self._sende(200, b"{}", "application/json; charset=utf-8", extra={"Set-Cookie": cookie})
 
+    def _abmelden(self) -> None:
+        # Der Server haelt keine Sitzungsliste: das Cookie wird nur im Browser geloescht (siehe Hinweis im Bericht)
+        cookie = f"{COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict"
+        self._sende(200, b"{}", "application/json; charset=utf-8", extra={"Set-Cookie": cookie})
+
     def _route(self):
         """/api/jobs/<id>[/<teil>] -> (job, teil) oder None (404 gesendet)."""
         m = re.fullmatch(r"/api/jobs/([0-9a-f]{24})(?:/([a-z.]+))?", self.path)
@@ -867,6 +910,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 links = RECHTLICHES_NETZ.replace("{impressum}", html.escape(server.impressum_url))
                 text, n = RECHTLICHES.subn(lambda _: links, text)
+                if name == "index.html":
+                    text = ABMELDEN.sub(lambda _: ABMELDEN_NETZ, text)
                 if name == "index.html" and n == 1:
                     kurz = DATENSCHUTZ_NETZ.format(host=server.hostname)
                     text, n = DATENSCHUTZ.subn(lambda _: kurz, text)
@@ -925,6 +970,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.server.zugang is not None and self.path == "/anmelden":
             return self._anmelden()
+        if self.server.zugang is not None and self.path == "/abmelden":
+            return self._abmelden()
         if not self._angemeldet():
             return self._abweisen()
         v = self.server.verwaltung
@@ -957,7 +1004,9 @@ class Handler(BaseHTTPRequestHandler):
             self._fehler(400, "Kürzel: höchstens 20 Zeichen aus A–Z, a–z, 0–9, _ und -.")
             return
         with v.lock:
-            if job.zustand != "angelegt" or job.im_upload:
+            if job.geloescht:
+                code, text = 404, "Unbekannt oder bereits gelöscht."
+            elif job.zustand != "angelegt" or job.im_upload:
                 code, text = 409, "Die Untersuchung läuft bereits oder der Upload ist noch nicht fertig."
             elif not job.rollen:
                 code, text = 400, "Wählen Sie mindestens ein Video aus."
@@ -996,6 +1045,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._fehler(413, "Die Datei ist größer als 50 MB.")
         v = self.server.verwaltung
         with v.lock:
+            if job.geloescht:
+                return self._fehler(404, "Unbekannt oder bereits gelöscht.")
             frei = job.zustand == "angelegt" and rolle not in job.rollen and rolle not in job.im_upload
             if frei:
                 job.im_upload.add(rolle)
@@ -1075,6 +1126,23 @@ def pruefe_hoster(hoster: str | None) -> str:
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
+    def process_request(self, request, client_address) -> None:
+        # gleichzeitige Verbindungen begrenzen: bei Ueberlauf sofort schliessen statt einen Faden zu starten
+        if not self._verbindungen.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._verbindungen.release()
+            raise
+
+    def process_request_thread(self, request, client_address) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._verbindungen.release()
+
     def __init__(self, port: int, basis: Path, schritt_funktion=pipeline, bind: str = "127.0.0.1",
                  hostname: str | None = None, max_offen: int = MAX_JOBS, passwort: str | None = None,
                  impressum_url: str | None = None, hoster: str | None = None):
@@ -1088,6 +1156,7 @@ class Server(ThreadingHTTPServer):
             self.impressum_url = pruefe_impressum_url(impressum_url)
             self.hoster = pruefe_hoster(hoster)
         self.hostname = hostname
+        self._verbindungen = threading.BoundedSemaphore(MAX_VERBINDUNGEN)
         self.zugang = None if hostname is None else Zugang(passwort)
         self.verwaltung = None          # socketserver ruft server_close() schon, wenn der Port belegt ist
         super().__init__((bind, port), Handler)
