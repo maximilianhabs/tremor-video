@@ -110,13 +110,14 @@ def test_referenzband_und_tabellenzeile_medikamentoes():
 def test_kern_und_randbereiche_nach_vorgabe():
     erwartet = {"Parkinson": ((4, 6), (4, 7)), "Essentiell": ((5, 9), (4, 12)), "Funktionell": ((4, 7), (6, 11)),
                 "Gesteigert": ((8, 12), None), "Lithium": ((8, 12), None), "Dyston": ((3, 7), None),
-                "Neuropathisch": ((3, 6), None), "Zerebellär": ((3, 4), (2, 5)), "Holmes": ((2, 4), (2, 5)),
+                "Neuropathisch": ((3, 6), (2.8, 6.5)), "Zerebellär": ((3, 4), (2, 5)), "Holmes": ((2, 4), (2, 5)),
                 "Orthostatisch": ((13, 18), None)}
     for name, (kern, rand) in erwartet.items():
         f = _form(name)
         assert (f.kern, f.rand) == (kern, rand), name
         if rand:       # Randbereich ueberlappt den Kern (funktionell: Literatur 6–11 liegt teils darueber)
-            assert rand[0] < kern[1] and kern[0] < rand[1] and f"Lit. {rand[0]}–{rand[1]}" in f.karte
+            lit = "–".join(f"{g:g}".replace(".", ",") for g in rand)
+            assert rand[0] < kern[1] and kern[0] < rand[1] and f"Lit. {lit}" in f.karte, name
     namen = [f.name for f in bb.FORMEN]
     lith = _form("Lithium")
     assert lith.unterzeile and namen.index(lith.name) == namen.index(_form("Medikamentös").name) + 1
@@ -124,8 +125,19 @@ def test_kern_und_randbereiche_nach_vorgabe():
 
 def test_quellen_vollstaendig():
     text = " ".join(bb.QUELLEN)
-    for teil in ("Bhatia", "Vial", "Morgan", "Çakmaklı", "10.1002/mds.27121", "10.7916/D8FJ2V9Q", "10.29399/npa.27378"):
-        assert teil in text
+    for teil in ("Bhatia", "Vial", "Morgan", "Çakmaklı", "10.1002/mds.27121", "10.7916/D8FJ2V9Q", "10.29399/npa.27378",
+                 "10.5334/tohm.115", "10.4137/JCNSD.S6561", "10.1093/brain/119.3.789", "10.1136/jnnp-2012-303013",
+                 "10.1111/ene.15693"):
+        assert teil in text, teil
+
+
+def test_jede_genannte_quelle_steht_in_quellen():
+    """Jede in Bandtexten oder Kartenherkunft genannte Arbeit steht in QUELLEN (jede Grenze nennt ihre Herkunft)."""
+    import re
+    quellen = " ".join(bb.QUELLEN)
+    texte = " ".join([bb.KARTE_HERKUNFT] + [f.frequenz + " " + f.auftreten + " " + f.stabilitaet for f in bb.FORMEN])
+    for autor in set(re.findall(r"([A-ZÇ][a-zçı]+)(?: et al\.| & [A-Z][a-z]+(?: [A-Z][a-z]+)?) \d{4}", texte)):
+        assert autor in quellen, autor
 
 
 def test_kompakter_kurzbefund_ist_kuerzer():
