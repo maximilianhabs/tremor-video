@@ -1,16 +1,96 @@
+<div align="center">
+
 # tremor-video
 
-Misst Frequenzen von Hand- und Fingertremor aus Smartphone-Videos mit 120 Bildern/s: Je Hand und Finger entstehen
-Hauptfrequenz, Nebenfrequenzen, Spektrum, Zyklushistogramm und Spektrogramm. Die Analyse läuft lokal und offline; optional gibt es einen selbst betriebenen Serverbetrieb (`web/deploy/`), bei dem Videos hochgeladen und nach der Verarbeitung gelöscht werden. Die Pipeline (`tremor.py`) speichert keine Einzelbilder, nur abgeleitete
-Daten; der Messbericht enthält standardmäßig keine Fotos (nur mit `--standbilder` zugeschnittene Standbilder).
+**Tremor frequency analysis from 120 fps smartphone video**
+
+[![Tests](https://github.com/maximilianhabs/tremor-video/actions/workflows/test.yml/badge.svg)](https://github.com/maximilianhabs/tremor-video/actions/workflows/test.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
+[![Research tool, not a medical device](https://img.shields.io/badge/research%20tool-not%20a%20medical%20device-orange.svg)](docs/GRENZEN.md)
+[![Documentation: German](https://img.shields.io/badge/docs-Deutsch-lightgrey.svg)](#tremor-video-deutsch)
+
+<img src="docs/abbildungen/hand_bahn_foto.jpg" alt="Arm-holding trial, both hands: video frame with hand skeleton and index fingertip path (magnified 10x), plus the power spectrum with a peak at 7.9 Hz, 15.9 dB above the 1/f background" width="100%">
+
+</div>
+
+## In short (English)
+
+- **What it does.** Hand landmarks from MediaPipe are tracked in 120 fps smartphone video. The pipeline computes the power spectrum with a 1/f background, the peak prominence above that background, the signal-to-noise ratio and the frequency variability over time, and writes an A4 measurement report (HTML and compact PDF).
+- **Who it is for.** Research and teaching. Analysis runs locally and offline.
+- **What it is not.** Not a medical device, no diagnosis. The thresholds are provisional working limits derived from 3 videos of one person. The method has not been validated against accelerometer or EMG measurements.
+- **Quickstart.**
+
+  ```
+  make venv                  # .venv with Python 3.13 (3.11 or newer), versions from requirements.lock
+  make modell                # download models/hand_landmarker.task (SHA-256 checked)
+  .venv/bin/python tremor.py --datei video.mov --ausgabe <output-folder>
+  make test                  # synthetic signals, no video or model needed
+  ```
+
+  `ffmpeg` and `ffprobe` must be on the `PATH`.
+- **Language.** The documentation below is in German; an English translation is planned.
+
+## tremor-video (Deutsch)
+
+Misst Frequenzen von Hand- und Fingertremor aus Smartphone-Videos mit 120 Bildern/s: Je Hand und Finger entstehen Hauptfrequenz, Nebenfrequenzen, Spektrum, Zyklushistogramm und Spektrogramm. Die Analyse läuft lokal und offline; optional gibt es einen selbst betriebenen Serverbetrieb (`web/deploy/`), bei dem Videos hochgeladen und nach der Verarbeitung gelöscht werden. Die Pipeline (`tremor.py`) speichert keine Einzelbilder, nur abgeleitete Daten; der Messbericht enthält standardmäßig keine Fotos (nur mit `--standbilder` zugeschnittene Standbilder).
 
 > **Zweck und Grenzen.** Experimentelles Forschungswerkzeug für Forschung und Lehre, kein Medizinprodukt, keine Diagnose. Es misst
 > Bewegungsfrequenzen in Videos und ordnet sie nicht als Befund ein. Die Schwellen sind vorläufige Arbeitsgrenzen aus
-> drei Videos einer Person. Bekannte Grenzen: `docs/GRENZEN.md`. Konzept: `docs/KONZEPT.md`.
+> drei Videos einer Person. Bekannte Grenzen: [`docs/GRENZEN.md`](docs/GRENZEN.md). Konzept: [`docs/KONZEPT.md`](docs/KONZEPT.md).
 
 Die Videos (HEVC/Dolby Vision, Hochformat, bisher iPhone 17 Pro) liegen **außerhalb dieses Repos**, standardmäßig in
 `~/Tremor` (`eingang/`, `ergebnisse/`). Landmarken und Kennwerte sind Gesundheitsdaten; die Verantwortung für ihren
 Schutz liegt bei den Anwendenden.
+
+### Inhalt
+
+- [Beispiel](#beispiel)
+- [Installation](#installation)
+- [Start](#start)
+- [Lokale Weboberfläche](#lokale-weboberfläche)
+- [Wie es funktioniert](#wie-es-funktioniert)
+- [Methodik der Analyse](#methodik-der-analyse)
+- [Messbericht](#messbericht)
+- [Geschwindigkeit](#geschwindigkeit)
+- [Status je Funktion](#status-je-funktion)
+- [Fragen, die eine Gutachterin stellen würde](#fragen-die-eine-gutachterin-stellen-würde)
+- [Bewusst nicht enthalten](#bewusst-nicht-enthalten)
+- [Datenschutz](#datenschutz)
+- [KI-Nutzung](#ki-nutzung)
+- [Zitieren](#zitieren)
+- [Lizenz](#lizenz)
+- [Grenzen](#grenzen)
+
+## Beispiel
+
+Eigene Beispielaufnahme des Autors, mit Einwilligung veröffentlicht; nur Messwerte und Grafiken, keine Videos oder Rohdaten.
+
+| Ruhe / Rest | Halten / Posture |
+|:---:|:---:|
+| <img src="docs/abbildungen/haende_ruhe_foto.jpg" alt="Hände in Ruhe: Videobild mit Handskelett (hands at rest, video frame with skeleton)" width="100%"> | <img src="docs/abbildungen/haende_halten_foto.jpg" alt="Hände im Armhalteversuch: Videobild mit Handskelett (arms held forward, video frame with skeleton)" width="100%"> |
+| Ruhe: Hände aufgelegt, Videobild mit Handskelett.<br>Rest: hands supported, video frame with skeleton. | Halten: Arme nach vorn, Videobild mit Handskelett.<br>Posture: arms held forward, video frame with skeleton. |
+
+**Spektrum, Frequenzverlauf und Fingerspitzenverlauf.** Halteversuch, linke Hand, Ringfingerspitze. Links das Leistungsspektrum mit dem 1/f-Hintergrund (Gipfel 7,9 Hz, 15,9 dB darüber), rechts oben der Frequenzverlauf f(t) (Median 8,1 Hz, SD 0,58 Hz), rechts unten die Fingerspitzenbewegung über 2 s.
+
+<img src="docs/abbildungen/spektrum_verlauf.png" alt="Power spectrum, frequency over time (median 8.1 Hz, SD 0.58 Hz) and 2 s of fingertip motion" width="100%">
+
+**Tremorkarte.** Die gemessenen Gipfel (Ruhe rechts 8,2 Hz, Halten links 7,9 Hz, Halten rechts 8,7 Hz, Halten nur links 7,9 Hz; Ruhe links ohne klaren Gipfel) vor den Referenzbändern der Literatur.
+
+<img src="docs/abbildungen/tremorkarte.png" alt="Tremor map: measured peaks in four conditions plotted against reference frequency bands" width="100%">
+
+*Orientierung, kein Befund; Bänder überlappen; 7,9 Hz liegt in mehreren Bändern.*
+
+<details>
+<summary>Skelettfassungen ohne Videobild</summary>
+
+| | |
+|:---:|:---:|
+| <img src="docs/abbildungen/haende_ruhe.png" alt="Handskelett in Ruhe (hand skeleton, rest)" width="100%"> | <img src="docs/abbildungen/haende_halten.png" alt="Handskelett beim Halten (hand skeleton, posture)" width="100%"> |
+
+<img src="docs/abbildungen/hand_bahn.png" alt="Handskelett mit Zeigefingerbahn (10-fach vergrößert) und Leistungsspektrum (hand skeleton with index fingertip path, magnified 10x, and power spectrum)" width="100%">
+
+</details>
 
 ## Installation
 
@@ -18,7 +98,8 @@ Schutz liegt bei den Anwendenden.
 - `make venv` legt `.venv` mit Python 3.13 an und installiert die Versionen aus `requirements.lock`
   (anderer Interpreter: `make venv PYTHON=python3.12`, mindestens 3.11).
 - `make modell` lädt `models/hand_landmarker.task` (SHA-256 geprüft; einziger Netzzugriff, nur beim Einrichten).
-- `make test` führt die Tests aus (synthetische Signale, kein Video und kein Modell nötig).
+- `make test` führt die Tests aus (`.venv/bin/python -m pytest`; synthetische Signale, kein Video und kein Modell nötig).
+  `.venv/` und `models/` sind lokal und nicht im Repo.
 - Optional: Google Chrome oder Chromium für die kompakte PDF-Fassung des Messberichts.
 
 ## Start
@@ -28,41 +109,17 @@ Schutz liegt bei den Anwendenden.
 .venv/bin/python tremor.py --datei video.mov --ausgabe <ordner>   # Einzeldatei, ohne Verschieben
 ```
 
-Optionen: `--referenz` (Aufnahme als Rauschboden-Referenz markieren, s. u.; auch Dateiname mit
-„rauschboden“), `--kamera rueck|front` (Standard `rueck`: Links/Rechts der MediaPipe-
-Beschriftung wird übernommen, an einem Video geprüft; `front` tauscht), `--max-breite N` (Bilder verkleinern).
-Tests: `.venv/bin/python -m pytest`. `.venv/` und `models/` sind lokal und nicht im Repo.
+Optionen:
 
-## Lokale Weboberfläche
-
-```
-make web        # http://127.0.0.1:8765   (anderer Port: .venv/bin/python web/server.py --port 8800)
-```
-
-Ruheaufnahme und/oder Armhalteversuch auswählen, Bericht als PDF herunterladen oder als HTML ansehen. Die Ergebnisseite
-nennt je Aufnahme und Hand die Messqualität (wie im Bericht) und bietet bei Problemen das Ersetzen dieser Aufnahme an. Der Server
-bindet standardmäßig nur `127.0.0.1` (keine Anmeldung, kein TLS); der Netzbetrieb mit Anmeldung ist nur über `web/deploy/` vorgesehen.
-Je Auftrag ein Arbeitsordner unter dem System-Temp; nach der Auswertung bleiben nur `bericht.pdf` und
-`bericht.html`, höchstens 1 Stunde. Beim Beenden und beim nächsten Start wird alles gelöscht. Höchstens 50 MB
-je Datei, eine Analyse zur Zeit.
-Ein Video genügt; zwei werden nacheinander und einzeln ausgewertet (nach dem ersten gibt es einen Zwischenbericht).
-Die Seite zeigt Schritte, Bildfortschritt und eine geschätzte Restzeit (Erfahrungswerte: nur Zahlen in `raten.json`). Handfotos sind wie in der CLI nicht vorausgewählt. Serverbetrieb (mit Passwortanmeldung): `web/deploy/`. Für das PDF ist Google Chrome
-nötig. Tests: `tests/test_web.py`, `tests/web_ui_test.js` (braucht Node, sonst übersprungen).
+- `--referenz`: Aufnahme als Rauschboden-Referenz markieren (s. [Messrezepte](#messrezepte)); auch Dateiname mit „rauschboden“.
+- `--kamera rueck|front`: Standard `rueck`; Links/Rechts der MediaPipe-Beschriftung wird übernommen, an einem Video geprüft; `front` tauscht.
+- `--max-breite N`: Bilder verkleinern.
 
 Anforderungen an die Videos: mindestens 100 Bilder/s (empfohlen 1080p mit 120), je 10 Sekunden in Echtzeit, MOV oder
-MP4, unbearbeitetes Original. Zu niedrige Bildraten werden schon bei der Vorprüfung abgelehnt.
+MP4, unbearbeitetes Original. Zu niedrige Bildraten werden schon bei der Vorprüfung abgelehnt. Ablauf für Aufnahmen:
+[`docs/AUFNAHMEPROTOKOLL.md`](docs/AUFNAHMEPROTOKOLL.md).
 
-„Ersetzen“ löscht den bisherigen Bericht erst, wenn eine gültige neue Datei gewählt ist. „Gelöscht“ erscheint erst,
-wenn der Arbeitsordner wirklich entfernt ist, sonst „Löschung angefordert“.
-
-Für Smartphones gibt es eine schmale Ansicht, einen Hinweis für iPhone/iPad, Wachhalten des Bildschirms und „PDF
-teilen oder sichern“. **Auf keinem echten Gerät erprobt**; vom Telefon aus ist der lokale Server ohnehin nicht
-erreichbar.
-
-Dateien: `web/server.py` (Server, nur Standardbibliothek), `web/qualitaet.py` (Vorprüfung und Qualitätsampel),
-`web/static/` (Seite, Anmeldeseite für den Serverbetrieb und Piktogramme).
-
-## Ordner
+**Ordner**
 
 ```
 <pipeline-ordner>/
@@ -72,19 +129,55 @@ Dateien: `web/server.py` (Server, nur Standardbibliothek), `web/qualitaet.py` (V
   uebersicht.csv        je Video x Hand x Signal eine Zeile (wird je Video ersetzt)
 ```
 
-## Dateinamen
-
-`<Kürzel>_<ruhe|halte|zeige|rauschboden>_<links|rechts|beide>.mov`, z. B. `P07_halte_beide.mov`
+**Dateinamen:** `<Kürzel>_<ruhe|halte|zeige|rauschboden>_<links|rechts|beide>.mov`, z. B. `P07_halte_beide.mov`
 (Pseudonym, kein Name). Abweichungen werden ausgewertet und als „unbekannt“ geführt.
 
-## Module
+## Lokale Weboberfläche
 
-`dekodieren.py` (ffprobe/ffmpeg, echte Zeitstempel) · `tracking.py` (MediaPipe) ·
+```
+make web        # http://127.0.0.1:8765   (anderer Port: .venv/bin/python web/server.py --port 8800)
+```
+
+Ruheaufnahme und/oder Armhalteversuch auswählen, Bericht als PDF herunterladen oder als HTML ansehen. Die Ergebnisseite
+nennt je Aufnahme und Hand die Messqualität (wie im Bericht) und bietet bei Problemen das Ersetzen dieser Aufnahme an. Ein Video genügt;
+zwei werden nacheinander und einzeln ausgewertet (nach dem ersten gibt es einen Zwischenbericht). Die Seite zeigt Schritte,
+Bildfortschritt und eine geschätzte Restzeit (Erfahrungswerte: nur Zahlen in `raten.json`). Handfotos sind wie in der CLI nicht
+vorausgewählt. Für das PDF ist Google Chrome nötig.
+
+- **Netz und Zugriff:** Der Server bindet standardmäßig nur `127.0.0.1` (keine Anmeldung, kein TLS); der Netzbetrieb mit
+  Anmeldung ist nur über `web/deploy/` vorgesehen (Passwortanmeldung).
+- **Daten:** Je Auftrag ein Arbeitsordner unter dem System-Temp; nach der Auswertung bleiben nur `bericht.pdf` und
+  `bericht.html`, höchstens 1 Stunde. Beim Beenden und beim nächsten Start wird alles gelöscht. Höchstens 50 MB
+  je Datei, eine Analyse zur Zeit.
+- **Ersetzen und Löschen:** „Ersetzen“ löscht den bisherigen Bericht erst, wenn eine gültige neue Datei gewählt ist. „Gelöscht“ erscheint erst,
+  wenn der Arbeitsordner wirklich entfernt ist, sonst „Löschung angefordert“.
+- **Smartphones:** Es gibt eine schmale Ansicht, einen Hinweis für iPhone/iPad, Wachhalten des Bildschirms und „PDF
+  teilen oder sichern“. **Auf keinem echten Gerät erprobt**; vom Telefon aus ist der lokale Server ohnehin nicht
+  erreichbar.
+- **Sicherheit des Serverbetriebs:** Ein internes Sicherheitsreview (Dezember 2026) fand keine kritischen Befunde; die
+  Korrekturen (Anmeldebremse, Verbindungsgrenze, Abmelden, Content-Security-Policy im Bericht) sind umgesetzt. Ein externes
+  Audit gibt es nicht; der Betrieb bleibt ein Prototyp mit gemeinsamem Passwort (siehe [Datenschutz](#datenschutz)).
+- **Dateien:** `web/server.py` (Server, nur Standardbibliothek), `web/qualitaet.py` (Vorprüfung und Qualitätsampel),
+  `web/static/` (Seite, Anmeldeseite für den Serverbetrieb und Piktogramme). Tests: `tests/test_web.py`,
+  `tests/web_ui_test.js` (braucht Node, sonst übersprungen).
+
+## Wie es funktioniert
+
+```mermaid
+flowchart LR
+    A[Video] --> B["Dekodieren<br/>(ffmpeg)"]
+    B --> C["Handpunkte<br/>(MediaPipe)"]
+    C --> D[Kamerakompensation]
+    D --> E["Spektrum, 1/f-Hintergrund,<br/>Überhöhung"]
+    E --> F[Messbericht]
+```
+
+Module: `dekodieren.py` (ffprobe/ffmpeg, echte Zeitstempel) · `tracking.py` (MediaPipe) ·
 `kamera.py` (Hintergrundbewegung, läuft im selben Dekodierdurchlauf) ·
 `analyse.py` (numerisch, ohne Video) · `bericht.py` (JSON/CSV/HTML) ·
-`dateiname.py` · `tremor.py` (CLI) · `befundbericht.py` (Messbericht, s. u.).
+`dateiname.py` · `tremor.py` (CLI) · `befundbericht.py` (Messbericht, s. [Messbericht](#messbericht)).
 
-## T2: was sich gegenüber T1 geändert hat
+## Methodik der Analyse
 
 **1/f-Hintergrund statt höchstem Punkt.** Armschwanken liefert ein 1/f-artiges Spektrum, das zum
 unteren Bandrand ansteigt; der höchste Punkt lag deshalb oft bei 3 Hz (Auslauf), der echte
@@ -120,8 +213,6 @@ Abweichungen, sonst würde ein glatter Tremor wegen MAD = 0 als Ausreißer gelte
 **Rauschboden-Proxy.** `rauschboden_psd` = mittlere Welch-PSD 18–30 Hz je Signal (der 1–30-Hz-
 Bandpass drückt das obere Ende um 1–2 dB), `snr_db` = Gipfel / Rauschboden.
 
-Ablauf für Aufnahmen: `docs/AUFNAHMEPROTOKOLL.md`.
-
 ### Messrezepte
 
 1. **Rauschboden-Aufnahme:** Hand flach auf den Tisch legen (entspannt, nicht halten), iPhone auf
@@ -134,19 +225,7 @@ Ablauf für Aufnahmen: `docs/AUFNAHMEPROTOKOLL.md`.
    = Metronomfrequenz ± 0,1 Hz bei klarer Überhöhung. Damit ist die Frequenzachse unabhängig von
    Tremor belegt (Bildzeitstempel, Filter, Gipfelsuche).
 
-## Grenzen
-
-- Nur MediaPipe für die Handpunkte (kein optischer Fluss an der Hand). MediaPipe-Eigenrauschen ist
-  erst mit einer Rauschboden-Aufnahme belegbar (s. o.).
-- Amplituden in px und % Handlänge, nicht in mm.
-- Hält jemand das iPhone, steckt dessen Tremor im Signal „Hand“ (absolut). Stativ nutzen.
-- Nebenfrequenz-Schwelle: Leistung ≥ 10 % des Hauptgipfels (Amplitude ≥ ca. 32 %) und ≥ 6 dB
-  über dem 1/f-Hintergrund; ohne klaren Hauptgipfel (< 6 dB) werden keine Nebenfrequenzen gelistet.
-- Histogramm aus Nulldurchgängen im Schmalband f0 ± 2 Hz; Kohärenz mit 0,5 Hz Auflösung.
-- Links/Rechts bei `--kamera front` ungeprüft; an einem Video mit bekannter Seite gegenprüfen.
-- Spektrum ≠ Diagnose: Frequenzbänder im Bericht sind nur Orientierung.
-
-## Messbericht (befundbericht.py)
+## Messbericht
 
 ```
 .venv/bin/python befundbericht.py [--wurzel ~/Tremor] [--ausgabe datei.html]
@@ -175,14 +254,14 @@ Solche Berichte vor der Weitergabe ansehen. Früher erzeugte Berichte enthalten 
 zusammengefasst, wenn mindestens zwei höchstens 1 Hz auseinanderliegen (vorläufige Arbeitsgrenze); bei kritischer
 Qualität steht „technisch nicht beurteilbar“.
 
-Rechnet die Kurven mit `analyse.py` nach und ergänzt die Frequenzvariabilität: Frequenzverlauf f(t)
+**Frequenzvariabilität.** Der Messbericht rechnet die Kurven mit `analyse.py` nach und ergänzt Frequenzverlauf f(t)
 (Fenster 2 s, Schritt 0,1 s, Gipfel im Band f0 ± 2,5 Hz, Fenster nur bei ≥ 6 dB Überhöhung und ≥ 10 dB SNR), Halbwertsbreite
 und Stabilitätskategorie (frequenzstarr: SD < 0,3 Hz und Zyklus-VK < 10 %; variabel: SD > 0,7 Hz oder VK > 20 %;
 vorläufige Arbeitsgrenzen, keine Normdaten). Die Videos werden nur gelesen; auf der Platte entsteht nur die HTML-Datei.
 Das Hand-Signal wird aus `kamerabahn.csv` (Translation der Bildmitte) rekonstruiert und weicht minimal von
 `kennwerte.json` ab (≤ 0,4 dB Überhöhung); die Fingersignale sind identisch. Tests: `tests/test_befundbericht.py`.
 
-Die Referenzbänder (Tremorkarte, Anhang) zeigen je Form einen Kernbereich (Arbeitswert dieses Projekts, typische Frequenz) und, soweit beschrieben, einen helleren Randbereich (Streuung in der Literatur, Quellen im Anhang des Berichts). Der medikamentös/toxisch induzierte Tremor (ca. 5–12 Hz, schraffiert) hat Lithium als Beispiel einer Substanz.
+**Referenzbänder.** Die Referenzbänder (Tremorkarte, Anhang) zeigen je Form einen Kernbereich (Arbeitswert dieses Projekts, typische Frequenz) und, soweit beschrieben, einen helleren Randbereich (Streuung in der Literatur, Quellen im Anhang des Berichts). Der medikamentös/toxisch induzierte Tremor (ca. 5–12 Hz, schraffiert) hat Lithium als Beispiel einer Substanz.
 
 **Kompakte PDF-Fassung** (`--kompakt`, zusätzlich zur vollständigen HTML; `--pdf` setzt den Zielpfad und impliziert `--kompakt`,
 `--nur-pdf` lässt die HTML-Datei aus): höchstens 2 Seiten A4. Seite 1 Kopf, gestraffter Kurzergebnis, Ergebnis-Matrix, je
@@ -193,7 +272,9 @@ Gedruckt mit Chrome headless (Pfad `/Applications/Google Chrome.app/...`, sonst 
 der Lauf mit Meldung und Rückgabe 2); die Seitenzahl wird per `pdfinfo` geprüft, mehr als 2 Seiten = Rückgabe 4. Das temporäre
 HTML liegt nur kurz in einem Temp-Ordner und wird gelöscht. Standard-Ziel: `ergebnisse/Messbericht_Tremoranalyse_<Kennung>_<Datum>_<Auswahl>_kompakt.pdf`.
 
-## Geschwindigkeit (Zwischenstand, parallel, Hardware-Dekodierung)
+## Geschwindigkeit
+
+Zwischenstand, Parallelisierung und Hardware-Dekodierung:
 
 ```
 .venv/bin/python tremor.py ~/Tremor                    # alle Videos parallel, danach Messbericht
@@ -246,7 +327,6 @@ f0 bleibt bei den meisten Signalen innerhalb ±0,02 Hz (Ausreißer: kleiner Fing
 und der Zeitgewinn klein (MediaPipe rechnet auf einem Handausschnitt fester Größe). `--max-breite` bezieht
 sich auf die Breite, bei Querformat ist das Bild also deutlich kleiner als bei Hochformat.
 
-
 ## Status je Funktion
 
 Eingetragen ist nur, was belegt ist. „Echte Aufnahmen“ heißt: 3 Videos einer Person (iPhone 17 Pro, Rückkamera), ohne
@@ -263,7 +343,7 @@ unabhängiges Referenzmessgerät. „Synthetisch“ heißt: Signale mit bekannte
 | Kamerakompensation | läuft an 3 Videos, Hintergrund ohne Prüfung der Wirksamkeit | ja (`test_kamera.py`, `test_t2.py`) | Wirkung bei bewegter Kamera und bei Körper im Hintergrund |
 | Amplitude | in px und % Handlänge berechnet | ja (`test_analyse.py`) | Umrechnung in mm |
 | Hardware-Dekodierung (macOS) | Bildstrom und Handpunkte bitgleich an 3 Videos | Befehlsaufbau (`test_beschleunigung.py`) | andere Geräte und Codecs |
-| Messbericht und PDF | erzeugt an 3 Videos | ja (`test_befundbericht.py`, `test_kette.py`) | Referenzbänder: Kern = Arbeitswert, Rand = Literatur (Zitate noch am Original zu prüfen, siehe `docs/GRENZEN.md`) |
+| Messbericht und PDF | erzeugt an 3 Videos | ja (`test_befundbericht.py`, `test_kette.py`) | Referenzbänder: Kern = Arbeitswert, Rand = Literatur (Zitate noch am Original zu prüfen, siehe [`docs/GRENZEN.md`](docs/GRENZEN.md)) |
 | iPhone | iPhone 17 Pro, HEVC | – | andere iPhone-Modelle |
 | Android | nein | variable Bildrate wird abgefangen (`test_kette.py`) | alles Weitere (HDR10+, Zeitstempel) |
 | Weboberfläche auf echten Geräten | nein | Server und Ablauf (`tests/test_web.py`, `tests/web_ui_test.js`) | iPhone/Safari, Android, Lauf mit erkannten Händen |
@@ -309,10 +389,26 @@ unabhängiges Referenzmessgerät. „Synthetisch“ heißt: Signale mit bekannte
 
 Code und Dokumentation entstanden mit Unterstützung von KI-Werkzeugen; Inhalt, Tests und wissenschaftliche Bewertung verantwortet der Autor.
 
-## Bekannte Grenzen im Überblick
+## Zitieren
 
-Eine öffentliche Zusammenfassung steht in `docs/GRENZEN.md`.
+Zitierangaben stehen in [`CITATION.cff`](CITATION.cff) (GitHub bietet daraus „Cite this repository“):
+
+> Habs, M. *tremor-video: Tremoranalyse aus Smartphone-Videos* (Version 0.1.0). Experimentelles Forschungswerkzeug, Apache-2.0. <https://github.com/maximilianhabs/tremor-video>
 
 ## Lizenz
 
-Apache-2.0, siehe `LICENSE` und `NOTICE` (Drittkomponenten, die nicht mitgeliefert werden).
+Apache-2.0, siehe [`LICENSE`](LICENSE) und [`NOTICE`](NOTICE) (Drittkomponenten, die nicht mitgeliefert werden).
+
+## Grenzen
+
+Eine öffentliche Zusammenfassung steht in [`docs/GRENZEN.md`](docs/GRENZEN.md). Kurz:
+
+- Nur MediaPipe für die Handpunkte (kein optischer Fluss an der Hand). MediaPipe-Eigenrauschen ist
+  erst mit einer Rauschboden-Aufnahme belegbar (s. [Messrezepte](#messrezepte)).
+- Amplituden in px und % Handlänge, nicht in mm.
+- Hält jemand das iPhone, steckt dessen Tremor im Signal „Hand“ (absolut). Stativ nutzen.
+- Nebenfrequenz-Schwelle: Leistung ≥ 10 % des Hauptgipfels (Amplitude ≥ ca. 32 %) und ≥ 6 dB
+  über dem 1/f-Hintergrund; ohne klaren Hauptgipfel (< 6 dB) werden keine Nebenfrequenzen gelistet.
+- Histogramm aus Nulldurchgängen im Schmalband f0 ± 2 Hz; Kohärenz mit 0,5 Hz Auflösung.
+- Links/Rechts bei `--kamera front` ungeprüft; an einem Video mit bekannter Seite gegenprüfen.
+- Spektrum ≠ Diagnose: Frequenzbänder im Bericht sind nur Orientierung.
