@@ -364,10 +364,10 @@ def _tabelle(kenn: dict) -> str:
         z.append("<tr>" + "".join(f"<td>{c}</td>" for c in zeile) + "</tr>")
     return ("<table><tr>" + "".join(f"<th>{k}</th>" for k in kopf) + "</tr>" + "".join(z) + "</table>"
             '<p class="klein">HL = Handlänge (Median Handgelenk → Mittelfingerspitze). '
-            "f0 = Gipfel mit der größten Überhöhung über dem 1/f-Hintergrund (3–25 Hz); in Klammern der "
+            "f0 = Gipfel mit der größten Überhöhung über dem 1/f-Hintergrund (2–25 Hz, unter 3 Hz nur ab 6 dB); in Klammern der "
             "alte Wert (höchster Punkt des Periodogramms). Überh. = Gipfel / Hintergrund; unter 6 dB: "
             "kein klarer Tremorgipfel. SNR = Gipfel / mittlere PSD 18–30 Hz (Rauschboden-Proxy). "
-            "Konz. = Leistungsanteil f0 ± 1 Hz an 3–25 Hz. Histogramm: Nulldurchgänge im Schmalband "
+            "Konz. = Leistungsanteil f0 ± 1 Hz an 3–25 Hz (bei f0 unter 4 Hz ab f0 − 1 Hz). Histogramm: Nulldurchgänge im Schmalband "
             "um f0. „Hand“ ist absolut, um die Kamerabahn bereinigt (Hintergrundverfolgung); "
             "Finger = Spitze minus Handmitte. Ausreißer = als Tracking-Sprung entfernte Bilder.</p>")
 

@@ -238,3 +238,68 @@ def test_armschwanken_ueberdeckt_tremor_nicht():
     k = an.analysiere_signal(t, xy + [300.0, 500.0])["kennwerte"]
     assert k["f0_hz"] == pytest.approx(7.8, abs=0.1)
     assert all(n["frequenz_hz"] >= an.HAUPT_BEREICH[0] for n in k["nebenfrequenzen"])
+
+
+def _wippen(t, f, rng):
+    """Nicht-sinusfoermige Bewegung (Daumenwippen): Grundton mit 2. und 3. Oberwelle."""
+    return (3 * np.sin(2 * np.pi * f * t) + 1.5 * np.sin(2 * np.pi * 2 * f * t + 0.4)
+            + 0.8 * np.sin(2 * np.pi * 3 * f * t) + 0.3 * rng.standard_normal(len(t)))
+
+
+@pytest.mark.parametrize("f", [2.5, 2.75, 3.0, 3.2, 3.5])
+def test_langsamer_tremor_mit_oberwellen(f):
+    """05.12.2026: Ein 3,0-Hz-Tremor (Metronom-Video) wurde als Oberwelle 6,0 Hz gemeldet."""
+    rng = np.random.default_rng(3)
+    t = _t(30.0)
+    k = _kenn(t, _wippen(t, f, rng))
+    assert k["f0_hz"] == pytest.approx(f, abs=0.1)
+    assert k["klarer_gipfel"]
+    assert k["histogramm"]["median_hz"] == pytest.approx(f, abs=0.15)
+    assert any(n["typ"] == "oberwelle" and n["frequenz_hz"] == pytest.approx(2 * f, abs=0.15)
+               for n in k["nebenfrequenzen"])
+    unter = [w for w in k["warnungen"] if "unter 3 Hz" in w]
+    assert bool(unter) == (k["f0_hz"] < 3.0)
+
+
+def test_ursache_randpunkt_bei_suche_ab_3_hz():
+    """Ursache belegt: Mit Suche erst ab 3,0 Hz liegt der 3,0-Hz-Gipfel auf dem Randpunkt,
+    zaehlt nicht als lokales Maximum, und die Oberwelle 6 Hz gewinnt."""
+    rng = np.random.default_rng(3)
+    t = _t(30.0)
+    r = an.analysiere_signal(t, _xy(_wippen(t, 3.0, rng)))
+    c = r["kurven"]
+    pg = an.glaetten(c["freq_welch"], c["psd_welch"])
+    f_alt, _, _ = an.gipfel_ueberhoehung(c["freq_welch"], pg, c["hintergrund_welch"],
+                                         bereich=an.HAUPT_BEREICH)
+    f_neu, _, _ = an.gipfel_ueberhoehung(c["freq_welch"], pg, c["hintergrund_welch"])
+    assert f_alt == pytest.approx(6.0, abs=0.1)
+    assert f_neu == pytest.approx(3.0, abs=0.1)
+
+
+def _spektrum_mit_hoeckern(hoecker):
+    """1/f-Hintergrund auf dem Welch-Raster (0,0625 Hz) plus Gaussgipfel {f: Ueberhoehung in dB}."""
+    freq = np.arange(0, 60, 0.0625)
+    bg = 1.0 / np.maximum(freq, 0.1)
+    p = bg.copy()
+    for f, db in hoecker.items():
+        p += bg * (10 ** (db / 10) - 1) * np.exp(-0.5 * ((freq - f) / 0.15) ** 2)
+    return freq, p, bg
+
+
+def test_hoecker_unter_3_hz_nur_ab_schwelle():
+    # Armschwanken-Auslaeufer bei 2,2 Hz mit 5 dB (Beispielvideos: hoechstens 5,2 dB) verdraengt
+    # auch einen schwaecheren Tremor nicht; ohne Tremor wird er nicht zum Hauptgipfel.
+    freq, p, bg = _spektrum_mit_hoeckern({2.2: 5.0, 8.0: 4.0})
+    f, _, _ = an.gipfel_ueberhoehung(freq, p, bg)
+    assert f == pytest.approx(8.0, abs=0.1)
+    freq, p, bg = _spektrum_mit_hoeckern({2.2: 5.0})
+    f, _, _ = an.gipfel_ueberhoehung(freq, p, bg)
+    assert f >= an.HAUPT_BEREICH[0]
+    # Ab UEBERHOEHUNG_MIN_DB zaehlt der Gipfel unter 3 Hz.
+    freq, p, bg = _spektrum_mit_hoeckern({2.2: an.UEBERHOEHUNG_MIN_DB + 1, 8.0: 4.0})
+    f, _, _ = an.gipfel_ueberhoehung(freq, p, bg)
+    assert f == pytest.approx(2.2, abs=0.1)
+    # Unter SUCH_BEREICH (2 Hz) nie, auch nicht deutlich ueberhoeht.
+    freq, p, bg = _spektrum_mit_hoeckern({1.2: 20.0, 8.0: 7.0})
+    f, _, _ = an.gipfel_ueberhoehung(freq, p, bg)
+    assert f == pytest.approx(8.0, abs=0.1)
