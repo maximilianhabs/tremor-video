@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import unicodedata
 from pathlib import Path
+
+
+def nfc(name: str) -> str:
+    """Einheitliche Unicode-Form: macOS liefert Umlaute in Dateinamen teils zerlegt (NFD)."""
+    return unicodedata.normalize("NFC", name)
 
 
 def sha256_datei(pfad: Path) -> str:
@@ -60,9 +66,13 @@ def finde_ergebnis(wurzel: Path, video: Path, sha: str) -> tuple[Path, bool] | N
     basis = Path(wurzel) / "ergebnisse"
     treffer = [p.parent for p in basis.glob("*/kennwerte.json") if _hash(_kennwerte(p.parent)) == sha]
     if treffer:
-        treffer.sort(key=lambda o: (o.name != video.stem, -(o / "kennwerte.json").stat().st_mtime))
+        treffer.sort(key=lambda o: (nfc(o.name) != nfc(video.stem), -(o / "kennwerte.json").stat().st_mtime))
         return treffer[0], True
-    alt = _kennwerte(basis / video.stem)
-    if alt is not None and _hash(alt) is None and alt.get("datei") == video.name and _passt(alt, video):
-        return basis / video.stem, False
+    stamm = nfc(video.stem)
+    ordner = next((o for o in sorted(basis.iterdir()) if o.is_dir() and nfc(o.name) == stamm), None) \
+        if basis.is_dir() else None
+    alt = _kennwerte(ordner) if ordner else None
+    if alt is not None and _hash(alt) is None and nfc(alt.get("datei") or "") == nfc(video.name) \
+            and _passt(alt, video):
+        return ordner, False
     return None

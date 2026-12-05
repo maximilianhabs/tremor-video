@@ -139,6 +139,36 @@ def test_altbestand_nur_bei_passendem_original(tmp_path, attrappen):
     assert sitzung.finde_ergebnis(tmp_path, v, sha) is None
 
 
+def test_altbestand_mit_umlaut_in_zerlegter_form(tmp_path, attrappen):
+    """macOS liefert Umlaute in Dateinamen teils als NFD, kennwerte.json speichert NFC."""
+    import unicodedata
+    nfc_name = "halte_beide_Hände.mov"
+    _lauf(tmp_path, **{nfc_name.replace(".", "__"): b"eins"})
+    v = tmp_path / "verarbeitet" / nfc_name
+    datei = tmp_path / "ergebnisse" / "halte_beide_Hände" / "kennwerte.json"
+    kenn = json.loads(datei.read_text())
+    del kenn["quelle"]
+    datei.write_text(json.dumps(kenn, ensure_ascii=False))
+    nfd = v.with_name(unicodedata.normalize("NFD", v.name))
+    assert sitzung.finde_ergebnis(tmp_path, nfd, sitzung.sha256_datei(v)) == (datei.parent, False)
+    assert len(bb._videos(tmp_path, [unicodedata.normalize("NFD", nfc_name)])) == 1
+
+
+def test_ergebnisse_nennen_version_und_schwellen(tmp_path, attrappen):
+    import analyse
+    import bericht
+    _lauf(tmp_path, P07_halte_links__mov=b"eins")
+    kenn = json.loads((tmp_path / "ergebnisse" / "P07_halte_links" / "kennwerte.json").read_text())
+    hk = kenn["herkunft"]
+    assert hk["programm"] == "tremor-video" and hk["version"] == bericht._programmversion() != "unbekannt"
+    assert hk["schwellen"]["ueberhoehung_min_db"] == analyse.UEBERHOEHUNG_MIN_DB
+    assert hk["schwellen"]["snr_min_db"] == analyse.SNR_MIN_DB
+    with open(tmp_path / "uebersicht.csv", newline="") as fh:
+        zeilen = list(__import__("csv").DictReader(fh))
+    assert zeilen and all(z["version"].startswith(hk["version"]) for z in zeilen)
+    assert {z["schwelle_snr_db"] for z in zeilen} == {f"{analyse.SNR_MIN_DB:g}"}
+
+
 def test_fremde_bedingung_gelangt_nicht_ins_html(tmp_path, attrappen):
     _lauf(tmp_path, P07_halte_links__mov=b"eins")
     datei = tmp_path / "ergebnisse" / "P07_halte_links" / "kennwerte.json"
