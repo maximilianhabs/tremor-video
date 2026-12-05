@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tremoranalyse aus Handvideos</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+<h1>Tremoranalyse aus Handvideos</h1>
+<p>Laden Sie eine Ruheaufnahme, einen Armhalteversuch oder beide Videos hoch. Beide Aufnahmen sind voneinander unabhängig; eine genügt. Sie erhalten einen PDF-Bericht mit Frequenzen, Messqualität und auf Wunsch Bildern der Hände.</p>
+
+<form id="formular" novalidate>
+<fieldset id="eingaben">
+<legend class="unsichtbar">Aufnahmen und Angaben</legend>
+<section class="hinweisblock" aria-labelledby="t-hinweis">
+  <h2 id="t-hinweis">Vor der Aufnahme: Handykamera umstellen</h2>
+  <p>Handy einstellen: <strong>Full HD (1080p) · 120 Bilder/s (fps) · Rückkamera (1×) · Querformat</strong></p>
+  <p>Je <strong>10 Sekunden</strong> · höchstens <strong>50 MB</strong> pro Video</p>
+  <details id="hinweis-mehr" open><summary>So stellen Sie das ein</summary>
+  <p><strong>iPhone:</strong> Einstellungen → Kamera → Zeitlupe aufnehmen → <strong>1080p mit 120 fps</strong> (voreingestellt sind oft 240), dann im Modus <strong>Zeitlupe</strong> filmen.</p>
+  <p><strong>Aufnahme:</strong> Je <strong>10 Sekunden in Echtzeit</strong> filmen, möglichst mit Stativ und bei gutem Licht. Das <strong>unbearbeitete Original</strong> als MOV oder MP4 hochladen, <strong>maximal 50 MB pro Clip</strong>.</p>
+  <p><strong>Mindestanforderung:</strong> Die Videodatei muss <strong>mindestens 100 Bilder/s</strong> aufweisen. Aufnahmen mit 20, 30 oder 60 fps werden abgelehnt. Beim Zeitlupenmodus das Original verwenden – ein <strong>verlangsamt exportierter Clip verfälscht die gemessene Tremorfrequenz</strong>.</p>
+  </details>
+</section>
+<div class="karten">
+  <section class="karte" data-rolle="ruhe" aria-labelledby="t-ruhe">
+    <h2 id="t-ruhe">Hände in Ruhe</h2>
+    <div class="bild">
+      <img src="ruhe.webp" alt="Beispielbild: sitzende Person, beide Hände mit den Handflächen nach oben auf den Oberschenkeln">
+      <video muted playsinline preload="metadata" aria-label="Vorschaubild der gewählten Ruheaufnahme" hidden></video>
+      <p class="kachel" hidden>Dieser Browser kann keine Vorschau anzeigen. Sie können das Video zur Prüfung hochladen.</p>
+    </div>
+    <p class="anleitung">Bequem sitzen, beide Hände locker auf den Oberschenkeln ablegen, Handflächen nach oben.</p>
+    <label class="wahl" for="f-ruhe">Ruhevideo auswählen</label>
+    <input class="unsichtbar" type="file" id="f-ruhe" accept=".mov,.mp4,video/quicktime,video/mp4">
+    <div class="auswahl" hidden>
+      <p class="dateiname"></p>
+      <button type="button" class="ersetzen" aria-label="Ruhevideo ersetzen">Ersetzen</button>
+      <button type="button" class="entfernen" aria-label="Ruhevideo entfernen">Entfernen</button>
+    </div>
+    <p class="warnung" role="status"></p>
+    <p class="ios-tipp" hidden>Ungetesteter Tipp: Wird das Video wegen zu niedriger Bildrate abgelehnt, kann es helfen, es in „Fotos“ über Teilen → „In Dateien sichern“ zu speichern und hier über „Dateien auswählen“ hochzuladen.</p>
+    <details><summary>So gelingt die Ruheaufnahme</summary>
+      <ul>
+        <li>Aufrecht und bequem sitzen, Hände vollständig auf den Oberschenkeln ablegen.</li>
+        <li>Handflächen nach oben, Finger locker lassen, nichts anspannen.</li>
+        <li>Beide Hände, Handgelenke und Fingerspitzen mit etwas Rand ins Bild nehmen.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="karte" data-rolle="halte" aria-labelledby="t-halte">
+    <h2 id="t-halte">Armhalteversuch</h2>
+    <div class="bild">
+      <img src="halten.webp" alt="Beispielbild: sitzende Person, Arme nach vorne gestreckt, Handflächen nach unten">
+      <video muted playsinline preload="metadata" aria-label="Vorschaubild des gewählten Haltevideos" hidden></video>
+      <p class="kachel" hidden>Dieser Browser kann keine Vorschau anzeigen. Sie können das Video zur Prüfung hochladen.</p>
+    </div>
+    <p class="anleitung">Arme nach vorne strecken, Handflächen nach unten halten.</p>
+    <label class="wahl" for="f-halte">Haltevideo auswählen</label>
+    <input class="unsichtbar" type="file" id="f-halte" accept=".mov,.mp4,video/quicktime,video/mp4">
+    <div class="auswahl" hidden>
+      <p class="dateiname"></p>
+      <button type="button" class="ersetzen" aria-label="Haltevideo ersetzen">Ersetzen</button>
+      <button type="button" class="entfernen" aria-label="Haltevideo entfernen">Entfernen</button>
+    </div>
+    <p class="warnung" role="status"></p>
+    <p class="ios-tipp" hidden>Ungetesteter Tipp: Wird das Video wegen zu niedriger Bildrate abgelehnt, kann es helfen, es in „Fotos“ über Teilen → „In Dateien sichern“ zu speichern und hier über „Dateien auswählen“ hochzuladen.</p>
+    <details><summary>So gelingt der Armhalteversuch</summary>
+      <ul>
+        <li>Handflächen nach unten, Finger locker getrennt.</li>
+        <li>Ab Erreichen der Zielhaltung zehn Sekunden aufnehmen.</li>
+        <li>Beide Hände, Handgelenke und Fingerspitzen mit etwas Rand ins Bild nehmen.</li>
+      </ul>
+    </details>
+  </section>
+</div>
+
+<details><summary>Technik: Welche Handys können das?</summary>
+  <p>Nötig sind <strong>1080p mit 120 Bildern/s</strong> mit der Rückkamera.</p>
+  <ul>
+    <li><strong>iPhone:</strong> laut Apple unter anderem beim <a href="https://support.apple.com/en-us/111952" target="_blank" rel="noopener noreferrer">iPhone 6s</a> (2015) und beim <a href="https://www.apple.com/iphone-17/specs/" target="_blank" rel="noopener noreferrer">iPhone 17</a>. Bei den Modellen dazwischen ist es zu erwarten, wir haben sie aber nicht einzeln geprüft.</li>
+    <li><strong>Android:</strong> je nach Modell sehr unterschiedlich, von uns nicht geprüft. In den technischen Daten nach „Zeitlupe 1080p 120 fps“ suchen. Manche Geräte speichern Zeitlupe nur verlangsamt mit 30 Bildern/s; solche Dateien werden abgelehnt.</li>
+    <li><strong>Dateigröße (iPhone):</strong> Einstellungen → Kamera → Formate → „Hohe Effizienz“. Mit „Maximale Kompatibilität“ werden die Dateien etwa doppelt so groß und können über 50 MB liegen.</li>
+  </ul>
+</details>
+<details><summary>Tipps zu Kamera und Beleuchtung</summary>
+  <ul>
+    <li>Rückseitige 1×-Kamera auf ein Stativ stellen, quer filmen, schräg von vorn (etwa 45° abwärts).</li>
+    <li>Hell und gleichmäßig beleuchten; matter, fester Hintergrund mit einigen festen Konturen am Rand.</li>
+    <li>Auf die Hände fokussieren; Unschärfe, Flimmern und Fokuswechsel vermeiden.</li>
+    <li>iPhone: Full HD mit 120 Bildern/s einstellen und das unbearbeitete Original übertragen.</li>
+    <li>Android: je nach Gerät über „Video“, „Pro-Video“ oder „Zeitlupe“. Einmal testen: eine Aufnahme von 10 Sekunden sollte etwa 1.200 Bilder ergeben.</li>
+    <li>Gesichter, Namensschilder und Dokumente außerhalb des Bildes halten.</li>
+  </ul>
+</details>
+
+<p class="feld">
+  <label for="kennung">Kürzel / Fall-ID (optional)</label>
+  <input type="text" id="kennung" maxlength="20" pattern="[A-Za-z0-9_\-]{0,20}" placeholder="P07" autocomplete="off" spellcheck="false" aria-describedby="h-kennung e-kennung">
+  <small id="h-kennung">Erscheint im Bericht. Bitte keine Namen oder Geburtsdaten eingeben.</small>
+  <small id="e-kennung" class="warnung" role="alert"></small>
+</p>
+<p class="feld">
+  <label class="haken"><input type="checkbox" id="fotos" aria-describedby="h-fotos"> Handfotos in den Bericht aufnehmen</label>
+  <small id="h-fotos">Pro auswertbarem Clip ein Originalausschnitt mit Seitenmarkierung.</small>
+</p>
+
+<button type="submit" id="start" class="primaer" disabled aria-describedby="h-start">PDF-Bericht erstellen</button>
+<p id="h-start" class="mitte">Wählen Sie mindestens ein Video aus.</p>
+<p id="erwartung" class="mitte" hidden></p>
+</fieldset>
+</form>
+
+<section id="status" aria-labelledby="t-status" hidden>
+  <h2 id="t-status" tabindex="-1">Stand der Untersuchung</h2>
+  <p id="meldung" role="status" aria-live="polite"></p>
+  <progress id="balken" max="1" aria-label="Fortschritt des laufenden Schritts"></progress>
+  <p id="restzeit"></p>
+  <p id="offenhalten" hidden>Bitte lassen Sie diese Seite geöffnet, bis der Bericht fertig ist.</p>
+  <ol id="schritte"></ol>
+  <p id="zwischen" hidden><a href="#" target="_blank" rel="noopener"></a></p>
+  <ul id="ergebnisse"></ul>
+  <div id="fertig" hidden>
+    <p id="fotostatus"></p>
+    <a id="pdf" class="primaer" href="#" download="Tremorbericht.pdf">PDF-Bericht herunterladen</a>
+    <button type="button" id="teilen" hidden>PDF teilen oder sichern</button>
+    <a id="ansehen" href="#" target="_blank" rel="noopener">Bericht ansehen</a>
+    <p id="ablauf"></p>
+  </div>
+  <button type="button" id="loeschen" hidden>Bericht jetzt löschen</button>
+  <button type="button" id="neu" hidden>Neue Untersuchung (Bericht wird gelöscht)</button>
+</section>
+
+<footer>
+  <!--datenschutz-->
+  <p><strong>Datenschutz:</strong> Ihre Videos bleiben auf diesem Computer. Erst beim Start werden Videos und Fall-ID an das lokal laufende Programm auf diesem Rechner übergeben; sie werden nicht ins Internet übertragen. Die Videos und Arbeitsdateien werden nach der Verarbeitung automatisch gelöscht. Der Bericht steht 1 Stunde zum Abruf bereit und wird auch beim Beenden des Programms gelöscht. Heruntergeladene Berichte bleiben dort, wo Sie sie speichern.</p>
+  <!--/datenschutz-->
+  <p><strong>Zweck:</strong> Experimentelle, orientierende Bewegungsanalyse, kein Medizinprodukt. Das Ergebnis ersetzt keine ärztliche Diagnose.</p>
+  <!--rechtliches--><!--/rechtliches-->
+</footer>
+</main>
+</body>
+</html>

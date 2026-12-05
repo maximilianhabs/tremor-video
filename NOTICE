@@ -1,0 +1,38 @@
+tremor-video
+Copyright 2026 Maximilian Habs
+
+Lizenziert unter der Apache License, Version 2.0. Der Lizenztext liegt in der Datei LICENSE.
+
+Dieses Repository enthält keine Komponenten Dritter. Die folgenden Werke werden zur Laufzeit
+benötigt, aber weder mitgeliefert noch versioniert; sie gelten unter ihren eigenen Lizenzen.
+
+MEDIAPIPE
+---------
+  mediapipe (Python-Paket)
+  Copyright Google LLC und Mitwirkende, Apache License 2.0
+  https://github.com/google-ai-edge/mediapipe
+
+  Modell hand_landmarker.task (Hand Landmarker, float16, Fassung 1)
+  Google LLC, Apache License 2.0 laut Modellkarte
+  Wird mit scripts/modell_laden.sh geladen (SHA-256 geprüft), liegt unter models/ und ist nicht versioniert.
+
+PYTHON-PAKETE
+-------------
+  OpenCV (opencv-contrib-python), Apache License 2.0
+  NumPy, SciPy, BSD-3-Clause
+  Matplotlib, Matplotlib-Lizenz (PSF-basiert)
+  (pytest, MIT, nur für die Tests)
+
+PIKTOGRAMME
+-----------
+  web/static/ruhe.webp und web/static/halten.webp: erzeugt mit ChatGPT (OpenAI, Bildgenerierung) im
+  Dezember 2026 und vom Autor ausgewählt. Laut den Nutzungsbedingungen von OpenAI stehen die Rechte
+  an den Ausgaben dem Nutzer zu. Sie liegen im Repository unter der Lizenz des Projekts (Apache-2.0).
+
+EXTERNE PROGRAMME
+-----------------
+  ffmpeg und ffprobe: externes Programm im PATH, wird nur als eigener Prozess aufgerufen, nicht
+  gelinkt und nicht mitgeliefert. Die Lizenz (LGPL oder GPL) hängt vom jeweiligen Build ab.
+
+  Google Chrome oder Chromium: optional, nur für den PDF-Druck des Berichts (headless), externes
+  Programm, nicht mitgeliefert.

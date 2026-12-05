@@ -1,0 +1,36 @@
+.venv/
+models/
+__pycache__/
+.pytest_cache/
+
+# Daten und Ergebnisse: nie ins Repo (Patientendaten)
+eingang/
+verarbeitet/
+ergebnisse/
+uebersicht.csv
+*.mov
+*.MOV
+*.mp4
+*.npz
+landmarken.csv
+kamerabahn.csv
+kennwerte.json
+*.pdf
+*.png
+*.jpg
+*.jpeg
+bericht.html
+Befundbericht_*
+Messbericht_*
+
+# Interne Arbeitsdateien
+CLAUDE.md
+.claude/
+
+# System und Zugangsdaten
+.DS_Store
+.env
+web/deploy/zugang.env
+
+# Betriebswerte des Serverbetriebs (Domain, Containernamen)
+web/deploy/betrieb.env

@@ -1,0 +1,34 @@
+# Vorschlag, NICHT ungeprueft uebernehmen. Gemeinsamer Caddy: Ablauf in der Serverdokumentation
+# (vergleichen, sichern, mit dem Eigenbau-Image validieren, Container neu erstellen, alle Domains pruefen).
+# Voraussetzung im globalen Block (laut Serverdokumentation schon vorhanden): order rate_limit before basic_auth
+#
+# Kein basic_auth: die Anmeldung macht der Dienst selbst (TREMOR_PASSWORT). reverse_proxy setzt X-Forwarded-For,
+# danach richtet sich die Bremse gegen Durchprobieren; den Dienst deshalb nur ueber diesen Proxy erreichbar machen.
+
+tremor.example.org {
+	rate_limit {
+		zone trm_ip {
+			key {remote_host}
+			events 240
+			window 1m
+		}
+		zone trm_gesamt {
+			key static
+			events 600
+			window 1m
+		}
+	}
+
+	request_body {
+		max_size 51MiB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	reverse_proxy trm:8765
+}

@@ -1,0 +1,46 @@
+# Bekannte Grenzen
+
+Kurze öffentliche Übersicht. Tremor-video ist ein experimentelles Forschungswerkzeug, kein Medizinprodukt und keine Diagnose. Was je Funktion belegt ist, zeigt die Tabelle „Status je Funktion“ im README.
+
+## Validierung
+
+- Die Schwellen (`UEBERHOEHUNG_MIN_DB = 6`, `SNR_MIN_DB = 10`, Grenzen der Stabilitätskategorie) stammen aus drei Videos einer Person. Es sind Arbeitsgrenzen, keine Normwerte.
+- Es gibt keinen Vergleich mit einer unabhängigen Messung (Akzelerometer, EMG) und keine Daten von Patientinnen oder Patienten.
+- Referenzaufnahmen fehlen noch: Rauschboden (Hand flach auf dem Tisch), Metronom bei 3 und 4 Hz, Seitenprobe. Ohne sie ist das Eigenrauschen der Handerkennung und die Genauigkeit der Frequenzachse nicht belegt.
+- Zehn-Sekunden-Clips ergeben eine Frequenzauflösung von etwa 0,25 Hz.
+- Amplituden gibt es nur in Pixeln und in Prozent der Handlänge, nicht in Millimetern.
+- Die Kernbereiche der Referenzbänder im Messbericht sind Arbeitswerte dieses Projekts ohne Normdaten; die helleren Randbereiche stammen aus der im Bericht genannten Literatur (Zitate noch am Original zu prüfen). Die Einordnungstexte haben keine eigene Quelle. Sie sind Orientierung, keine Aussage über eine Erkrankung.
+
+## Smartphones
+
+- Geprüft ist nur ein iPhone 17 Pro mit der Rückkamera (HEVC, 1080p bei 120 Bildern/s).
+- Android-Videos (variable Bildrate, anderes HDR-Format) sind ungetestet. Die Zeitstempel der Bilder werden zwar verwendet, aber nicht an echten Android-Aufnahmen geprüft.
+- Bei der Frontkamera ist die Zuordnung links/rechts ungeprüft.
+- Wird das Telefon in der Hand gehalten, steckt dessen Zittern im Signal. Ein Stativ ist nötig.
+- Die Weboberfläche wurde auf keinem echten Gerät erprobt (iPhone/Safari, Android).
+
+## Portabilität
+
+- Entwickelt und geprüft auf einem Mac. Die Hardware-Dekodierung nutzt VideoToolbox (nur macOS); unter Linux läuft die Software-Dekodierung.
+- Der PDF-Druck braucht Google Chrome oder Chromium und das Programm `pdfinfo` (Poppler). Die Standardpfade sind auf macOS zugeschnitten; sonst hilft die Umgebungsvariable `CHROME_BIN`.
+- ffmpeg und Chrome sind externe Programme und werden nicht mitgeliefert.
+
+## Reproduzierbarkeit
+
+- Die Handpunkte kommen von MediaPipe, einem Modell, das wir nicht einsehen können. Versionen und Modell sind festgelegt (`requirements.lock`, SHA-256 des Modells), neue Versionen können andere Werte liefern.
+- Die Ergebnisdateien tragen noch keine Softwareversion, keine Schemaversion und keine Modellprüfsumme. Ältere und neuere Ergebnisse lassen sich deshalb nicht sicher unterscheiden.
+- Ffmpeg-, OpenCV- und MediaPipe-Version sind nicht in den Ergebnissen vermerkt.
+
+## Datenhaltung in einfachen Worten
+
+- Zwei Videos mit gleichem Dateinamen aus verschiedenen Sitzungen können sich gegenseitig überschreiben, wenn sie im selben Ergebnisordner landen.
+- Die Übersichtstabelle `uebersicht.csv` wird beim Schreiben ersetzt; ein Abbruch oder zwei gleichzeitige Läufe können Zeilen kosten. Namen, die mit `=`, `+`, `-` oder `@` beginnen, werden in Tabellenkalkulationen nicht entschärft.
+- Das Video wird für den Zwischenstand nur an Größe und Änderungsdatum erkannt, nicht an seinem Inhalt. Umbenennen oder Kopieren kann dazu führen, dass neu gerechnet wird oder ein alter Stand zu einem umbenannten Video passt.
+- Es gibt keinen Befehl, der alle Daten einer Messung auf einmal löscht (Ordner, Zeile in der Übersicht, Original).
+- Der Name einer Aufnahme steht in Ordnernamen, Dateien und Berichten. Datenschutz hängt deshalb daran, dass Pseudonyme verwendet werden.
+
+## Serverbetrieb
+
+- Der optionale Serverbetrieb (`web/deploy/`) ist ein Prototyp mit einem gemeinsamen Passwort für alle Angemeldeten.
+- Er wurde noch nicht separat auf Sicherheit geprüft.
+- Wer ihn für andere betreibt, braucht eine eigene Datenschutzerklärung und ein Impressum.

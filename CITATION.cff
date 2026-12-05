@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "Wenn Sie diese Software verwenden, zitieren Sie sie bitte wie folgt."
+title: "tremor-video: Tremoranalyse aus Smartphone-Videos"
+abstract: >-
+  Experimentelles Forschungswerkzeug, das Frequenzen von Hand- und
+  Fingertremor aus 120-fps-Smartphone-Videos misst. Die Analyse läuft lokal;
+  optional gibt es einen selbst betriebenen Serverbetrieb, bei dem Videos
+  hochgeladen und nach der Verarbeitung gelöscht werden. Kein Medizinprodukt;
+  Zweckbestimmung: Forschung und Lehre, keine Diagnose; die Schwellen sind vorläufige Arbeitsgrenzen.
+type: software
+authors:
+  - family-names: Habs
+    given-names: Maximilian
+repository-code: "https://github.com/maximilianhabs/tremor-video"
+version: "0.1.0"
+license: Apache-2.0
+keywords:
+  - tremor
+  - hand tremor
+  - video analysis
+  - spectral analysis
+  - neurology
+  - research software

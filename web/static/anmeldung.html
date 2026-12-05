@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anmeldung · Tremoranalyse</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="anmeldung.css">
+<script src="anmeldung.js" defer></script>
+</head>
+<body>
+<main>
+<img src="ruhe.webp" alt="">
+<h1>Tremoranalyse aus Handvideos</h1>
+<p>Aus kurzen Videos der Hände entsteht ein Bericht mit Tremorfrequenzen und Messqualität.</p>
+<form id="anmeldung" method="post" novalidate>
+  <p id="abgelaufen" role="status" hidden>Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.</p>
+  <label for="passwort">Passwort</label>
+  <div class="zeile">
+    <input type="password" id="passwort" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="fehler" required>
+    <button type="button" id="zeigen" aria-controls="passwort" aria-pressed="false">anzeigen</button>
+  </div>
+  <p id="fehler" role="alert"></p>
+  <button type="submit" id="los">Anmelden</button>
+  <noscript><p>Für die Anmeldung muss JavaScript aktiviert sein.</p></noscript>
+</form>
+<p class="hinweis">Experimentell, kein Medizinprodukt.</p>
+<!--rechtliches--><!--/rechtliches-->
+</main>
+</body>
+</html>

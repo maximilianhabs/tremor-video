@@ -1,0 +1,10 @@
+# Positivliste: nur diese Dateien gelangen in den Build. Keine Videos, .venv, CLAUDE.md, .claude.
+**
+!requirements.lock
+!*.py
+!scripts/modell_laden.sh
+!web/server.py
+!web/qualitaet.py
+!web/static/**
+!web/deploy/messen.sh
+!web/deploy/messen_bericht.py

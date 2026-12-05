@@ -1,0 +1,21 @@
+[project]
+name = "tremor-video"
+version = "0.1.0"
+description = "Offline-Tremoranalyse aus 120-fps-Smartphone-Videos (experimentell, kein Medizinprodukt)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [{ name = "Maximilian Habs" }]
+dependencies = [
+    "mediapipe>=1.3.0,<2",
+    "numpy>=2.5.5,<3",
+    "scipy>=1.18.1,<2",
+    "matplotlib>=3.11.2,<4",
+    "opencv-contrib-python>=5.1.0.95,<6",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=9.2.0,<10"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

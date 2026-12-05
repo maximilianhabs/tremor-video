@@ -1,0 +1,74 @@
+:root{--grund:#faf7f2;--karte:#fff;--text:#2b2d2f;--leise:#5d6165;--petrol:#2f6670;--linie:#ddd6cb;--rot:#9d2b2b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--grund);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:60rem;margin:0 auto;padding:1.5rem max(1rem,env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
+h1{font-size:1.7rem;line-height:1.2}
+h2{font-size:1.2rem;margin:.2rem 0 .6rem}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.karten{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media (max-width:42rem){.karten{grid-template-columns:1fr}}
+.karte,#status{background:var(--karte);border:1px solid var(--linie);border-radius:.6rem;padding:1rem}
+.karte.ziehen{border:2px dashed var(--petrol)}
+.bild{aspect-ratio:4/3;background:#f7efe4;border-radius:.4rem;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.bild img,.bild video{width:100%;height:100%;object-fit:contain}
+.kachel{padding:1rem;text-align:center;color:var(--leise)}
+.wahl,button,.primaer,#ansehen{display:inline-block;font:inherit;cursor:pointer;border:1px solid var(--petrol);border-radius:.4rem;padding:.55rem 1rem;background:#fff;color:var(--petrol);text-decoration:none;margin:0 .4rem .4rem 0}
+.primaer{background:var(--petrol);color:#fff;font-weight:600}
+button.primaer{display:block;margin:1.2rem auto .4rem;padding:.75rem 1.6rem}
+button:disabled{opacity:.45;cursor:default}
+/* das Dateifeld ist unsichtbar, bleibt aber fokussierbar; der Fokusrahmen erscheint am Label */
+.unsichtbar{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+label.wahl:has(+ input:focus-visible),:focus-visible{outline:3px solid var(--petrol);outline-offset:2px}
+.dateiname{overflow-wrap:anywhere;margin:.2rem 0 .5rem}
+.warnung{color:var(--rot)}
+.warnung:empty{margin:0}
+.mitte{text-align:center;color:var(--leise)}
+details{margin:.6rem 0}
+summary{cursor:pointer;color:var(--petrol)}
+.feld label{display:block;font-weight:600}
+.feld input[type=text]{font:inherit;padding:.45rem .6rem;border:1px solid var(--linie);border-radius:.4rem;width:16rem;max-width:100%}
+.feld small{display:block;color:var(--leise)}
+.feld small.warnung{color:var(--rot)}
+.feld label.haken{font-weight:600}
+#status{margin-top:1rem}
+progress{width:100%;accent-color:var(--petrol)}
+footer{margin-top:2rem;border-top:1px solid var(--linie);font-size:.9rem;color:var(--leise)}
+#schritte li{margin:.25rem 0}
+#schritte li[data-status=wartet]{color:var(--leise)}
+#schritte li[data-status=laeuft]{font-weight:600}
+#schritte li[data-status=fehler]{color:var(--rot)}
+#schritte small,#ergebnisse div small{display:block;font-weight:400}
+.hinweisblock{background:#eaf2f3;border:2px solid var(--petrol);border-radius:.6rem;padding:.8rem 1rem;margin:0 0 1rem;overflow-wrap:break-word}
+.hinweisblock h2{color:var(--petrol)}
+.hinweisblock p{margin:.45rem 0}
+.ios-tipp{font-size:.9rem;color:var(--leise)}
+#pdf.zweitrangig{background:#fff;color:var(--petrol);font-weight:400}
+
+/* Telefon (< 640 px); darueber bleibt die Ansicht wie gehabt */
+@media (max-width:639.98px){
+  html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .wahl,button,.primaer,#ansehen,#zwischen a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-bottom:.5rem}
+  summary{min-height:48px;padding:12px 0}
+  .feld input[type=text]{min-height:48px}
+  .feld label.haken{display:flex;align-items:center;gap:.5rem;min-height:48px}
+  .haken input{width:24px;height:24px;flex:none}
+  .wahl:active,button:not(:disabled):active,.primaer:active,#ansehen:active,summary:active{filter:brightness(.85)}
+
+  .karte{display:grid;grid-template-columns:100px minmax(0,1fr);column-gap:12px;align-content:start}
+  .karte>*{grid-column:1/-1}
+  .karte>h2{grid-column:2;grid-row:1;align-self:end;margin:0 0 8px}
+  .karte>.bild{grid-column:1;grid-row:1/span 2;align-self:center}
+  .karte>.wahl{grid-column:2;grid-row:2;justify-self:start;align-self:start;margin:0}
+  .karte>.anleitung{margin:14px 0 0}
+  .karte.gewaehlt>h2,.karte.gewaehlt>.bild{grid-column:1/-1;grid-row:auto}
+  .karte.gewaehlt>.anleitung{margin-bottom:14px}
+
+  /* Startknopf bleibt unten erreichbar; am Ende des Formulars sitzt er an seinem Platz und verdeckt nichts */
+  button.primaer#start{display:flex;width:100%;position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:2;box-shadow:0 0 0 6px var(--grund)}
+  button.primaer#start:disabled{opacity:1;background:#e4e1da;border-color:#c9c3b8;color:var(--leise)}
+  fieldset:disabled button.primaer#start{position:static}
+}
+/* breit: Hinweis vollstaendig offen, ohne Aufklappzeile; schmal: app.js schliesst ihn */
+@media (min-width:640px){#hinweis-mehr>summary{display:none}}
+footer a{color:var(--petrol)}

@@ -1,0 +1,55 @@
+# Einmalig:  docker network create --internal trm_intern
+#            (danach den Caddy-Container zusaetzlich in dieses Netz haengen, siehe README.md)
+# Start:     docker compose -f web/deploy/compose.yml up -d --build
+name: trm
+services:
+  trm:
+    image: local/tremor-web:0.1
+    build:
+      context: ../..
+      dockerfile: web/deploy/Dockerfile
+    platform: linux/amd64
+    # kein ports: -- nur ueber den Proxy im internen Netz erreichbar
+    networks: [trm_intern]
+    # TREMOR_PASSWORT (Anmeldung); nicht versioniert, nicht im Image, angelegt von zugang_einrichten.sh.
+    # Ohne Passwort startet der Dienst nicht.
+    env_file: [zugang.env]
+    environment:
+      # Pflicht, aus web/deploy/.env (von zugang_einrichten.sh geschrieben) oder der Umgebung; siehe README.md
+      TREMOR_HOSTNAME: "${TREMOR_HOSTNAME:?TREMOR_HOSTNAME fehlt: in web/deploy/.env setzen (TREMOR_HOSTNAME=tremor.example.org)}"
+      # Pflicht im Netzbetrieb: https-Adresse des Impressums; optional: Name des Hosting-Anbieters (Datenschutzseite)
+      TREMOR_IMPRESSUM_URL: "${TREMOR_IMPRESSUM_URL:?TREMOR_IMPRESSUM_URL fehlt: in web/deploy/.env setzen (https://example.org/impressum.html)}"
+      TREMOR_HOSTER: "${TREMOR_HOSTER:-}"
+      TREMOR_BIND: 0.0.0.0
+      TREMOR_MAX_OFFEN: "3"
+      # Chromiums eigene Sandbox braucht User-Namespaces oder setuid; beides ist hier gesperrt. Gedruckt wird
+      # nur selbst erzeugtes HTML ohne Skripte, im Container ohne Netz nach aussen.
+      TREMOR_CHROME_OHNE_SANDBOX: "1"
+    user: "10001:10001"
+    read_only: true
+    # RAM, nie Platte. 3 offene Auftraege x 2 x 50 MB = 300 MB Videos, dazu bis 20 fertige Berichte und
+    # Arbeitsdateien (Landmarken, Chromium-Profil, Schrift-Cache). Zaehlt zum Speicherlimit.
+    tmpfs:
+      - /tmp:size=640m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    init: true                      # raeumt verwaiste Chromium-/ffmpeg-Prozesse ab
+    mem_limit: 2g
+    memswap_limit: 2g               # kein Swap: Videos aus dem tmpfs landen nicht auf der Platte
+    pids_limit: 256
+    cpus: 1.5                       # von 2 Kernen; der Rest bleibt den Nachbardiensten
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/info', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+
+networks:
+  trm_intern:
+    external: true
