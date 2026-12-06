@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+**Messbericht, führender Finger:** Detailgrafiken und Fingerbahn nehmen je Kachel nicht mehr fest den Zeigefinger, sondern den
+Finger mit klarem Gipfel und der größten Amplitude (bei Gleichstand höherer SNR; ohne klaren Finger Zeigefinger als
+Platzhalter). Unter den Detailgrafiken steht die Amplitude je Finger als Rangfolge. Peak, Spanne und Kategorie bleiben
+unverändert. Arbeitsregel ohne Validierung, siehe `docs/GRENZEN.md`.
+
 **Weboberfläche, Sicherheit:** Anmeldebremse sperrt nicht mehr alle (Verzögerung statt globaler Sperre, IPv6 je /64),
 abgewiesene Anfragen lesen keinen Rumpf, höchstens 64 gleichzeitige Verbindungen, Abmelden, Start/Upload nach Löschen
 ergibt 404, Content-Security-Policy im Messbericht, Zufallspasswort im Einrichtungsskript.

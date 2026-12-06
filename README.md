@@ -251,11 +251,17 @@ SHA-256 zugeordnet; gleichnamige Originale erhalten eigene Ordner (`<video>_2`).
 Prüfsumme werden mit Warnung über den Namen zugeordnet, wenn Bildzahl, Größe und Dauer passen.
 
 **Aufnahmeübersicht** (lange Fassung, vorn): je Aufnahme das Bild nahe der Clipmitte mit Skelett, die Frequenz je
-Finger links gegen rechts und die absolute Handmitte. Die Fingerbahn ist überall 10-fach vergrößert. Mit
+Finger links gegen rechts und die absolute Handmitte. Die Fingerbahn ist überall 10-fach vergrößert und zeigt die Spitze
+des führenden Fingers der jeweiligen Hand. Mit
 `--standbilder` zusätzlich das Originalbild mit L/R-Marke; die Fassung heißt dann `…_intern-mit-Fotos`.
 
 **Fotos nur auf Wunsch:** `--standbilder` (auch bei `tremor.py`) bettet auf die Hände zugeschnittene JPEG-Ausschnitte ein.
 Solche Berichte vor der Weitergabe ansehen. Früher erzeugte Berichte enthalten weiterhin Fotos.
+
+**Führender Finger:** Detailgrafiken und Fingerbahn gelten je Hand und Aufnahme dem Finger mit klarem Gipfel und der größten
+Amplitude (bei Gleichstand höherer SNR); unter den Detailgrafiken steht die Amplitude je Finger als Rangfolge. Der Daumen
+gewinnt wegen seiner größeren Eigenbewegung leichter (Arbeitsregel, [`docs/GRENZEN.md`](docs/GRENZEN.md)). Peak, Spanne und
+Kategorie der Kachel bleiben der Median über alle klaren Finger.
 
 **Kurzergebnis:** nur Bedingung, Seite, Frequenz, Amplitude und Messqualität, keine Einordnung. Fingergipfel werden nur
 zusammengefasst, wenn mindestens zwei höchstens 1 Hz auseinanderliegen (vorläufige Arbeitsgrenze); bei kritischer
