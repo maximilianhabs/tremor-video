@@ -1,6 +1,7 @@
 # Positivliste: nur diese Dateien gelangen in den Build. Keine Videos, .venv, CLAUDE.md, .claude.
 **
 !requirements.lock
+!pyproject.toml
 !*.py
 !scripts/modell_laden.sh
 !web/server.py
