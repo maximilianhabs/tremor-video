@@ -656,15 +656,26 @@ def _zonen(achse, hoehe: bool = True) -> None:
 
 
 def lead_signal(k: Kachel) -> Signal | None:
-    """Fuehrendes Signal einer Kachel: Zeigefinger, sonst erster klarer Finger."""
-    z = k.signale["Zeigefinger"]
-    if z.klar and z.verlauf:
-        return z
-    for n in FINGER:
-        s = k.signale[n]
-        if s.klar and s.verlauf:
-            return s
-    return None
+    """Fuehrendes Signal einer Kachel: unter den Fingern mit klarem Gipfel (nicht "Hand") der mit der groessten
+    Amplitude (RMS in % Handlaenge, fehlend = 0); bei Gleichstand der mit dem hoeheren SNR. Sonst None."""
+    kandidaten = [k.signale[n] for n in FINGER if k.signale[n].klar and k.signale[n].verlauf]
+    if not kandidaten:
+        return None
+    return max(kandidaten, key=lambda s: (s.amplitude or 0.0, s.kenn.get("snr_db") if s.kenn.get("snr_db") is not None
+                                          else float("-inf")))
+
+
+def amplitude_rangfolge(k: Kachel) -> str:
+    """Finger mit klarem Gipfel nach Amplitude (% Handlaenge, RMS) absteigend, z. B. "Daumen 1,2 > Zeigefinger 0,6"."""
+    fin = sorted((k.signale[n] for n in FINGER if k.signale[n].klar and k.signale[n].amplitude is not None),
+                 key=lambda s: -s.amplitude)
+    return " > ".join(f"{s.name} {de(s.amplitude, 2)}" for s in fin)
+
+
+def lead_finger(k: Kachel | None) -> str:
+    """Name des fuehrenden Fingers; ohne klaren Finger der Zeigefinger als Platzhalter."""
+    lead = lead_signal(k) if k is not None else None
+    return lead.name if lead is not None else "Zeigefinger"
 
 
 # --- Tremorkarte -------------------------------------------------------------------
@@ -825,7 +836,7 @@ def detail_global(kacheln: list[Kachel]) -> dict:
         for s in k.signale.values():
             if s.verlauf:
                 fs_alle += list(s.verlauf["f"][~np.isnan(s.verlauf["f"])])
-        ls = k.signale["Zeigefinger"]
+        ls = k.signale[lead_finger(k)]
         if ls.kurve is not None:
             _, y = zeit_ausschnitt(ls)
             amp = max(amp, float(np.nanmax(np.abs(y))) / k.handlaenge_px * 100)
@@ -851,7 +862,7 @@ def bild_detail(k: Kachel, g: dict, kompakt: bool = False) -> str:
         fig.subplots_adjust(left=0.065, right=0.975, top=0.78, bottom=0.19)
         ax_s, ax_f, ax_h, ax_z = axs
     lead = lead_signal(k)
-    zei = k.signale["Zeigefinger"]
+    zei = k.signale[lead_finger(k)]
     flo, fhi = g["f"]
 
     # (1) Spektrum, je Signal auf das eigene Maximum (3-25 Hz) normiert, log-y
@@ -875,7 +886,7 @@ def bild_detail(k: Kachel, g: dict, kompakt: bool = False) -> str:
         hand = name == "Hand"
         ax_s.plot(fr[zeige], pg[zeige] / m, color=farbe, lw=1.9 if hand else 0.9,
                   alpha=1.0 if hand else 0.55, zorder=4 if hand else 3)
-        if name == "Zeigefinger":
+        if name == zei.name:
             bg = s.kurve["hintergrund_welch"]
             ax_s.plot(fr[zeige], bg[zeige] / m, color="#555", lw=0.9, ls=(0, (4, 3)), zorder=5)
             bg_gezeichnet = True
@@ -953,8 +964,8 @@ def bild_detail(k: Kachel, g: dict, kompakt: bool = False) -> str:
             ax_h.text(0.5, 0.5, "kein klarer Gipfel:\nnicht ausgewertet", transform=ax_h.transAxes,
                       ha="center", va="center", fontsize=7, color=TEXT_LEISE)
 
-        # (4) Exemplarischer Zeitverlauf der Zeigefingerspitze (2 s, gefiltert, % Handlaenge)
-        ax_z.set_title("Zeigefingerspitze, 2 s")
+        # (4) Exemplarischer Zeitverlauf des fuehrenden Fingers (2 s, gefiltert, % Handlaenge)
+        ax_z.set_title(f"{zei.name}, 2 s")
         ax_z.set_ylabel("Auslenkung [% Handlänge]")
         ax_z.set_xlabel("Zeit [s]")
         ax_z.grid(axis="y")
@@ -1129,7 +1140,8 @@ def aufnahme_html(a: Aufnahme, r: dict | None) -> str:
     minuten, sekunden = divmod(r["t"], 60)
     unter = (f'{esc(a.kuerzel) + " · " if a.kuerzel != "unbekannt" else ""}Aufnahme {a.buchstabe} · '
              f'{int(minuten):02d}:{f"{sekunden:05.2f}".replace(".", ",")} · Bild {r["bild"]} · Seite automatisch zugeordnet. '
-             f'Bahn der Zeigefingerspitze {de(BAHN_SEKUNDEN, 0)} s, {BAHN_FAKTOR}-fach (überall gleich).')
+             f'Bahn der führenden Fingerspitze ({bahn_finger_text(r)}), '
+             f'{de(BAHN_SEKUNDEN, 0)} s, {BAHN_FAKTOR}-fach (überall gleich).')
     bild = (f'<div class="paar"><div>{r["foto_svg"]}</div><div>{r["svg"]}</div></div>' if r["foto_svg"]
             else f'<div class="paar ohne-foto"><div>{r["svg"]}</div></div>')
     return (f'<section class="aufnahme"><h3>{kopf}</h3><figure>{bild}<figcaption>{unter}</figcaption></figure>'
@@ -1150,11 +1162,11 @@ def _teilstuecke(punkte: np.ndarray) -> list[np.ndarray]:
     return [punkte[a:e] for a, e in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)) if e - a >= 2]
 
 
-def bahn_gefiltert(a: Aufnahme, sd: int) -> np.ndarray:
-    """Zeigefingerspitze minus Handmitte (n, 2) wie in der Analyse aufbereitet: Tracking-Spruenge raus,
+def bahn_gefiltert(a: Aufnahme, sd: int, spitze: int = 8) -> np.ndarray:
+    """Fingerspitze (Standard 8 = Zeigefinger) minus Handmitte (n, 2) wie in der Analyse aufbereitet: Tracking-Spruenge raus,
     kurze Luecken gefuellt, Bandpass 3-25 Hz (Tremorband) je zusammenhaengendem Abschnitt, sonst NaN."""
     lm = a.punkte[:, sd]
-    xy = lm[:, 8] - lm[:, analyse.HANDMITTE_PUNKTE, :].mean(axis=1)
+    xy = lm[:, spitze] - lm[:, analyse.HANDMITTE_PUNKTE, :].mean(axis=1)
     laenge = float(np.nanmedian(np.linalg.norm(lm[:, 0] - lm[:, 12], axis=1)))
     xy, _ = analyse.ausreisser_entfernen(a.t, xy, laenge)
     for j in range(2):
@@ -1196,15 +1208,17 @@ def standbild(a: Aufnahme, foto: bool = False) -> dict:
             erzeuger.close()
         hoehe, breite = bild.shape[:2]
 
-    # Bahn der Zeigefingerspitze (relativ zur Handmitte, gefiltert 3-25 Hz) ueber ~1 s, vergroessert um die Spitze
+    # Bahn der Spitze des fuehrenden Fingers der Kachel (relativ zur Handmitte, gefiltert 3-25 Hz) ueber ~1 s
+    fuehrend = {sd: lead_finger(a.kachel.get(analyse.HAENDE[sd])) for sd in seiten}
     halb = int(round(BAHN_SEKUNDEN * a.kenn["video"]["fps_median"] / 2))
     bahnen, alle = {}, []
     fenster = slice(max(0, i0 - halb), min(n, i0 + halb))
     for sd in seiten:
-        rel = bahn_gefiltert(a, sd)[fenster]
+        spitzen_nr = analyse.FINGER[fuehrend[sd]]
+        rel = bahn_gefiltert(a, sd, spitzen_nr)[fenster]
         abw = rel - np.nanmean(rel, axis=0)
         faktor = BAHN_FAKTOR
-        spitze = a.punkte[i0, sd, 8]
+        spitze = a.punkte[i0, sd, spitzen_nr]
         pfad = spitze + faktor * abw
         bahnen[sd] = (pfad, faktor)
         alle.append(pfad[~np.isnan(pfad).any(axis=1)])
@@ -1262,7 +1276,7 @@ def standbild(a: Aufnahme, foto: bool = False) -> dict:
                      f'stroke-linejoin="round" stroke-linecap="round" opacity="0.85"/>'
                      f'<polyline points="{pts}" fill="none" stroke="{farbe}" stroke-width="{2.2 * u:.2f}" '
                      f'stroke-linejoin="round" stroke-linecap="round"/>')
-        sp = a.punkte[i0, sd, 8] - versch
+        sp = a.punkte[i0, sd, analyse.FINGER[fuehrend[sd]]] - versch
         g.append(f'<text x="{sp[0] + 8 * u:.1f}" y="{sp[1] - 8 * u:.1f}" font-size="{11 * u:.1f}" font-weight="600" '
                  f'fill="#fff" stroke="#000" stroke-opacity="0.55" stroke-width="{3 * u:.2f}" paint-order="stroke" '
                  f'style="font-family: var(--schrift)">×{faktor}</text>')
@@ -1287,7 +1301,13 @@ def standbild(a: Aufnahme, foto: bool = False) -> dict:
                      f'{"L" if analyse.HAENDE[sd] == "links" else "R"}</text>')
         foto_svg = "".join(m) + "</svg>"
     return {"svg": "".join(g), "foto_svg": foto_svg, "bild": i0, "t": float(a.t[i0]), "hoch": ch > cw,
-            "faktor": {analyse.HAENDE[sd]: f for sd, (_, f) in bahnen.items()}}
+            "faktor": {analyse.HAENDE[sd]: f for sd, (_, f) in bahnen.items()},
+            "finger": {analyse.HAENDE[sd]: n for sd, n in fuehrend.items()}}
+
+
+def bahn_finger_text(r: dict) -> str:
+    """Fuehrender Finger je Hand der Aufnahme, z. B. "links: Daumen, rechts: Zeigefinger"."""
+    return ", ".join(f"{seite}: {n}" for seite, n in r["finger"].items())
 
 
 _standbild_cache: dict = {}
@@ -1765,10 +1785,14 @@ def erzeuge_html(aufnahmen: list[Aufnahme], kennung: str | None = None, standbil
             kopf = (f"Peak {de(k.peak)} Hz, Zeitverlauf-SD {de(k.sd, 2)} Hz, Zyklus-VK {de(prozent(k.vk), 0)} % – {esc(k.kategorie or '–')}")
         else:
             kopf = kein_befund(k)
+        rang = amplitude_rangfolge(k)
+        rang = (f'<p class="klein leise" style="margin:.1rem 0 0">Führend: {esc(lead_finger(k))}. Amplitude je Finger '
+                f'mit klarem Gipfel, % Handlänge (RMS): {esc(rang)}</p>') if lead_signal(k) else ""
         det.append(f'<figure><h4><span class="marke {k.seite}"></span> {k.aufnahme.bedingung_text} · {k.seite} '
-                   f'<span class="leise" style="font-weight:400">(Aufnahme {k.aufnahme.buchstabe})</span>: {kopf}</h4>{svg}'
-                   '<figcaption>Spektrum: je Signal auf den Gipfel normiert (ohne klaren Gipfel: auf den Median), gestrichelt 1/f-Hintergrund des Zeigefingers · '
-                   "f(t), Histogramm, Zeitverlauf: Zeigefinger; Band = ±1 SD, Striche = Fenster ohne klaren Gipfel.</figcaption></figure>")
+                   f'<span class="leise" style="font-weight:400">(Aufnahme {k.aufnahme.buchstabe})</span>: {kopf}</h4>{svg}{rang}'
+                   '<figcaption>Spektrum: je Signal auf den Gipfel normiert (ohne klaren Gipfel: auf den Median), gestrichelt 1/f-Hintergrund des führenden Fingers · '
+                   "f(t), Histogramm, Zeitverlauf: führender Finger (größte Amplitude unter den Fingern mit klarem Gipfel, "
+                   "je Zeile im Diagramm genannt); Band = ±1 SD, Striche = Fenster ohne klaren Gipfel.</figcaption></figure>")
     o.append('<section class="neue-seite"><h2><span class="nr">5</span>Detailgrafiken je Bedingung und Seite</h2>'
              f"<p class=\"klein leise\">Einheitliche Achsen in allen Zeilen: Frequenz 2–25 Hz (Spektrum), {de(g['f'][0], 0)}–{de(g['f'][1], 0)} Hz "
              f"(Verlauf, Histogramm), Zeit 0–{de(g['dauer'], 0)} s, Auslenkung ±{de(g['amp'], 1)} % der Handlänge. Grau hinterlegt: 5–8 Hz (mittel), "
@@ -1908,9 +1932,9 @@ def haende_kompakt_html(aufnahmen: list[Aufnahme], foto: bool) -> str:
         bilder = ([r["foto_svg"].replace('class="aufnahmefoto"', 'class="standbild"')] if r["foto_svg"] else []) + [r["svg"]]
         ansicht = "" if a.ansicht == "unbekannt" else f", {esc(a.ansicht)}"
         teile.append(f'<figure><div class="bilder">{"".join(bilder)}</div><figcaption><b>{a.buchstabe}</b> · '
-                     f"{a.bedingung_text}{ansicht}; Bahn 1 s, ×{fak}</figcaption></figure>")
+                     f"{a.bedingung_text}{ansicht}; Bahn 1 s, ×{fak} ({bahn_finger_text(r)})</figcaption></figure>")
     return (f'<div class="standbilder">{"".join(teile)}</div><p class="klein leise" style="margin-top:.2rem">'
-            "Linie = vergrößerte Bahn der Zeigefingerspitze; L/R automatisch zugeordnet, nicht bestätigt."
+            "Linie = vergrößerte Bahn der Spitze des führenden Fingers (je Hand in der Bildunterschrift genannt); L/R automatisch zugeordnet, nicht bestätigt."
             + (" Originalausschnitte, vor der Weitergabe ansehen." if foto else "") + "</p>")
 
 
@@ -1970,7 +1994,7 @@ def erzeuge_kompakt_html(aufnahmen: list[Aufnahme], kennung: str | None = None,
              f'<section><h2><span class="nr">5</span>Spektrum und Frequenzverlauf</h2>'
              f'<p class="klein leise" style="margin:0">Je Bedingung und Seite die erste Aufnahme, gleiche Achsen. '
              "Spektrum: dick = Hand, dünn = Finger (je auf den Gipfel normiert), gestrichelt = 1/f-Hintergrund, grau = 5–8 Hz. "
-             "f(t): Zeigefinger, Band = ±1 SD.</p>")
+             "f(t): führender Finger (größte Amplitude unter den Fingern mit klarem Gipfel, je Zeile genannt), Band = ±1 SD.</p>")
     for bed in ("halte", "ruhe"):
         for seite in ("links", "rechts"):
             liste = haupt.get((bed, seite), [])

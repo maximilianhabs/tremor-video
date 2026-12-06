@@ -210,3 +210,47 @@ def test_bericht_traegt_csp_und_laedt_nichts_von_aussen():
     assert "url(" not in bb.CSS and "@import" not in bb.CSS
     for f in (bb.erzeuge_html, bb.erzeuge_kompakt_html):          # alle drei Kopfzeilen setzen das meta
         assert "{CSP_META}" in inspect.getsource(f)
+
+
+# --- fuehrender Finger je Kachel -------------------------------------------------------------
+def _sig(name, klar=True, amp=None, snr=None, verlauf=True):
+    return bb.Signal(name=name, kenn={} if snr is None else {"snr_db": snr}, kurve=None, klar=klar,
+                     verlauf={"f": np.array([8.0])} if verlauf else None, amplitude=amp)
+
+
+def _kachel_sig(**kw):
+    """Kachel mit Signalen aus {name: Signal}; fehlende Namen = Signal ohne klaren Gipfel."""
+    signale = {n: kw.get(n) or _sig(n, klar=False, verlauf=False) for n in bb.SIGNALE}
+    return NS(signale=signale)
+
+
+def test_fuehrend_daumen_mit_groesserer_amplitude_schlaegt_klaren_zeigefinger():
+    k = _kachel_sig(Daumen=_sig("Daumen", amp=1.4, snr=12), Zeigefinger=_sig("Zeigefinger", amp=0.6, snr=25))
+    assert bb.lead_signal(k).name == "Daumen"
+    assert bb.lead_finger(k) == "Daumen"
+
+
+def test_fuehrend_gleichstand_entscheidet_snr_auch_bei_fehlender_amplitude():
+    k = _kachel_sig(Daumen=_sig("Daumen", amp=0.8, snr=11), Mittelfinger=_sig("Mittelfinger", amp=0.8, snr=18))
+    assert bb.lead_signal(k).name == "Mittelfinger"
+    k = _kachel_sig(Ringfinger=_sig("Ringfinger", amp=None, snr=14), Zeigefinger=_sig("Zeigefinger", amp=0, snr=20))
+    assert bb.lead_signal(k).name == "Zeigefinger"
+
+
+def test_fuehrend_ohne_klaren_finger_ist_none_und_platzhalter_zeigefinger():
+    k = _kachel_sig(Daumen=_sig("Daumen", klar=False, amp=3.0), Zeigefinger=_sig("Zeigefinger", amp=1.0, verlauf=False))
+    assert bb.lead_signal(k) is None
+    assert bb.lead_finger(k) == "Zeigefinger"
+
+
+def test_fuehrend_zaehlt_nur_finger_nicht_die_hand():
+    k = _kachel_sig(Hand=_sig("Hand", amp=9.0, snr=30))
+    assert bb.lead_signal(k) is None
+    k.signale["Kleiner Finger"] = _sig("Kleiner Finger", amp=0.2)
+    assert bb.lead_signal(k).name == "Kleiner Finger"
+
+
+def test_amplitude_rangfolge_nur_klare_finger_absteigend():
+    k = _kachel_sig(Daumen=_sig("Daumen", amp=1.25), Zeigefinger=_sig("Zeigefinger", amp=0.6),
+                    Ringfinger=_sig("Ringfinger", klar=False, amp=5.0))
+    assert bb.amplitude_rangfolge(k) == "Daumen 1,25 > Zeigefinger 0,60"
