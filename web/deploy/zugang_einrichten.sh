@@ -3,6 +3,8 @@
 # Setzt das Passwort der Anmeldeseite: Programm nach ~/trm kopieren, web/deploy/zugang.env schreiben, Dienst bauen
 # und pruefen. Erst danach faellt basic_auth im gemeinsamen Caddy (Sicherung, Pruefung, Neustart, bei Fehler
 # Rueckbau). TROCKEN=1 prueft nur die Caddy-Aenderung an einer Kopie und aendert nichts.
+# AKTUALISIEREN=1 spielt nur eine neue Programmversion ein: Passwort (zugang.env), .env und Caddy bleiben unveraendert,
+# es wird kein Passwort abgefragt. Vorher Sicherung von ~/trm und des Images; bei Fehler Rueckbau auf das alte Image.
 set -euo pipefail
 SERVER=${1:?Aufruf: bash web/deploy/zugang_einrichten.sh benutzer@server}
 TROCKEN=${TROCKEN:-0}
@@ -35,6 +37,73 @@ case "$TREMOR_HOSTER" in
   *[[:cntrl:]\']*) echo "STOPP: TREMOR_HOSTER darf keine Steuerzeichen und kein ' enthalten."; exit 1;;
 esac
 cd "$HIER/../.."
+
+# ---- Programmdateien nach ~/trm kopieren (zugang.env und .env werden nie ueberschrieben) ----------------------
+programm_kopieren() {
+  COPYFILE_DISABLE=1 tar --no-xattrs -czf - requirements.lock pyproject.toml ./*.py scripts/modell_laden.sh web/server.py \
+    web/qualitaet.py web/static web/deploy/messen.sh web/deploy/messen_bericht.py web/deploy/Dockerfile \
+    web/deploy/Dockerfile.dockerignore web/deploy/compose.yml |
+  ssh "$SERVER" 'mkdir -p ~/trm && tar -xzf - -C ~/trm'
+}
+
+# ---- Pruefung von aussen (ohne Anmeldung moeglich) ----------------------------------------------------------------
+pruefen_von_aussen() {
+  code() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1" || true; }
+  echo "$TREMOR_DOMAIN/:            $(code "https://$TREMOR_DOMAIN/") (erwartet 200, Anmeldeseite)"
+  echo "$TREMOR_DOMAIN/datenschutz: $(code "https://$TREMOR_DOMAIN/datenschutz") (erwartet 200)"
+  echo "$TREMOR_DOMAIN/app.js:      $(code "https://$TREMOR_DOMAIN/app.js") (erwartet 401)"
+  if curl -s --max-time 20 "https://$TREMOR_DOMAIN/" | grep -q 'id="anmeldung"'; then
+    echo "Anmeldeseite wird ausgeliefert."
+  else
+    echo "ACHTUNG: Anmeldeseite wird von aussen nicht ausgeliefert."
+  fi
+  for d in $CADDY_PRUEF_DOMAIN $CADDY_NACHBARN; do
+    echo "$d: $(code "https://$d/")"
+  done
+}
+
+# ---- Nur Programm aktualisieren: Passwort, .env und Caddy bleiben ------------------------------------------------
+aktualisieren() {
+  echo "Aktualisiere nur das Programm auf $SERVER (Passwort, .env und Caddy bleiben unveraendert) ..."
+  ssh "$SERVER" 'test -f ~/trm/web/deploy/zugang.env && test -f ~/trm/web/deploy/.env' ||
+    { echo "STOPP: ~/trm/web/deploy/zugang.env oder .env fehlt auf dem Server. Erst-Einrichtung ohne AKTUALISIEREN=1."; exit 1; }
+  LOKAL=$(shasum -a 256 befundbericht.py | cut -d' ' -f1)
+  TS=$(date +%Y%m%d-%H%M%S)
+  # Sicherung: Quellordner ohne Passwortdatei und das laufende Image (Rueckweg)
+  ssh "$SERVER" "bash -s -- $TS" <<'FERN'
+set -euo pipefail
+TS=$1
+tar -C ~ --exclude=trm/web/deploy/zugang.env -czf ~/trm.bak-$TS.tgz trm
+docker image inspect local/tremor-web:0.1 >/dev/null
+docker tag local/tremor-web:0.1 local/tremor-web:vorher
+echo "Sicherung: ~/trm.bak-$TS.tgz und Image local/tremor-web:vorher"
+FERN
+  programm_kopieren
+  echo "Baue und starte den Dienst (kann einige Minuten dauern) ..."
+  if ! ssh "$SERVER" 'bash -s' <<'FERN'
+set -euo pipefail
+cd ~/trm
+docker compose -f web/deploy/compose.yml up -d --build
+ID=$(docker compose -f web/deploy/compose.yml ps -q trm)
+for _ in $(seq 90); do
+  [ "$(docker inspect -f '{{.State.Health.Status}}' "$ID")" = healthy ] && exit 0
+  sleep 2
+done
+docker logs --tail 5 "$ID"
+exit 1
+FERN
+  then
+    echo "FEHLER: Dienst nicht healthy. Baue auf das alte Image zurueck."
+    ssh "$SERVER" 'cd ~/trm && docker tag local/tremor-web:vorher local/tremor-web:0.1 && docker compose -f web/deploy/compose.yml up -d --force-recreate --no-build' || true
+    exit 1
+  fi
+  IM_DIENST=$(ssh "$SERVER" 'cd ~/trm && docker compose -f web/deploy/compose.yml exec -T trm python -c "import hashlib;print(hashlib.sha256(open(\"befundbericht.py\",\"rb\").read()).hexdigest())"')
+  if [ "$IM_DIENST" = "$LOKAL" ]; then echo "Neue Version laeuft (befundbericht.py stimmt mit dem lokalen Stand ueberein)."
+  else echo "ACHTUNG: befundbericht.py im Dienst weicht vom lokalen Stand ab."; fi
+  echo "Sicherung bleibt auf dem Server (~/trm.bak-$TS.tgz, Image local/tremor-web:vorher); nach Abnahme loeschen."
+  sleep 5
+  pruefen_von_aussen
+}
 
 # ---- Caddy: basic_auth im Block der Domain entfernen (laeuft auf dem Server) ---------------------------------
 caddy_umstellen() {
@@ -98,6 +167,7 @@ FERN
 }
 
 if [ "$TROCKEN" = 1 ]; then caddy_umstellen; exit 0; fi
+if [ "${AKTUALISIEREN:-0}" = 1 ]; then aktualisieren; exit 0; fi
 
 # ---- Passwort --------------------------------------------------------------------------------------------------
 VORHANDEN=""
@@ -132,10 +202,7 @@ GEQUOTET=$(printf '%s' "$PASSWORT" | sed "s/'/\\\\'/g")
 
 # ---- Programm kopieren, Passwort ablegen, Dienst starten -------------------------------------------------------
 echo "Kopiere Programmdateien nach ~/trm ..."
-COPYFILE_DISABLE=1 tar --no-xattrs -czf - requirements.lock ./*.py scripts/modell_laden.sh web/server.py \
-    web/qualitaet.py web/static web/deploy/messen.sh web/deploy/messen_bericht.py web/deploy/Dockerfile \
-    web/deploy/Dockerfile.dockerignore web/deploy/compose.yml |
-  ssh "$SERVER" 'mkdir -p ~/trm && tar -xzf - -C ~/trm'
+programm_kopieren
 # nur ueber stdin, nie als Argument
 printf "TREMOR_PASSWORT='%s'\n" "$GEQUOTET" |
   ssh "$SERVER" 'cd ~/trm/web/deploy && umask 077 && cat > zugang.env.neu && chmod 600 zugang.env.neu && mv zugang.env.neu zugang.env'
@@ -205,14 +272,4 @@ caddy_umstellen
 
 echo "Pruefe von aussen (Zertifikat kann eine Minute brauchen) ..."
 sleep 20
-code() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1" || true; }
-echo "$TREMOR_DOMAIN/:       $(code "https://$TREMOR_DOMAIN/") (erwartet 200, Anmeldeseite)"
-echo "$TREMOR_DOMAIN/app.js: $(code "https://$TREMOR_DOMAIN/app.js") (erwartet 401)"
-if curl -s --max-time 20 "https://$TREMOR_DOMAIN/" | grep -q 'id="anmeldung"'; then
-  echo "Anmeldeseite wird ausgeliefert."
-else
-  echo "ACHTUNG: Anmeldeseite wird von aussen nicht ausgeliefert."
-fi
-for d in $CADDY_PRUEF_DOMAIN $CADDY_NACHBARN; do
-  echo "$d: $(code "https://$d/")"
-done
+pruefen_von_aussen
